@@ -23,6 +23,8 @@ from mcp_gateway.read_mcp_request import (
 
 # Whatever its body holds, a reply with one of these, or with a 5xx, is a failed server.
 STATUSES_OF_A_FAILED_SERVER = (401, 403, 429)
+SCOPES_OF_A_LIST = ("public", "private")
+BYTE_ORDER_MARK = "\ufeff"
 # What the gateway sends as `_meta` on a request of its own. A call carries the
 # caller's `_meta`.
 META_OF_THE_GATEWAY: Mapping[str, object] = {
@@ -31,6 +33,11 @@ META_OF_THE_GATEWAY: Mapping[str, object] = {
 }
 # A line of an event stream ends with one of these and with nothing else. A `\r` at
 # the end of what has arrived is kept back, since a `\n` may follow it.
+#
+# Left out on purpose: a server that ends its lines with `\r` alone and keeps the
+# stream open after the response. The last `\r` is held until more arrives, so the
+# response is read when the stream ends or not at all, and the time limit ends the
+# request.
 END_OF_A_STREAM_LINE = re.compile(r"\r\n|\n|\r(?!\Z)")
 
 
@@ -72,12 +79,18 @@ class HttpToolServer:
             if page.get("resultType", "complete") != "complete":
                 raise _unreadable()
             tools.extend(_tools_of(page))
-            lifetimes.append(_seconds_to_live(page))
-            # A scope that is missing or unknown counts as private, the safe reading.
-            same_for_every_caller &= page.get("cacheScope") == "public"
+            seconds_to_live = _seconds_to_live(page)
+            # A page with no lifetime, or with no scope the gateway knows, is not
+            # kept and is for this caller only.
+            says_both = "ttlMs" in page and page.get("cacheScope") in SCOPES_OF_A_LIST
+            lifetimes.append(seconds_to_live if says_both else 0.0)
+            same_for_every_caller &= says_both and page["cacheScope"] == "public"
             cursor = page.get("nextCursor")
             if cursor is None:
                 # The list lives as long as its page with the shortest lifetime.
+                # Left out on purpose: the time the later pages took. The lifetime
+                # counts from the end of the read, so a page can be kept longer than
+                # its server said, by one time limit of the server at most.
                 return ToolList(tuple(tools), min(lifetimes), same_for_every_caller)
             if not isinstance(cursor, str):
                 raise _unreadable()
@@ -156,7 +169,12 @@ async def _lines_in(pieces: AsyncIterator[str]) -> AsyncIterator[str]:
     """Yield each line of a stream that arrives in pieces cut anywhere."""
     # Not `aiter_lines`, which also ends a line at characters JSON text may hold.
     arrived = ""
+    at_the_start = True
     async for piece in pieces:
+        if at_the_start and piece:
+            # The event stream format lets a stream start with one byte order mark.
+            piece = piece.removeprefix(BYTE_ORDER_MARK)
+            at_the_start = False
         *lines, arrived = END_OF_A_STREAM_LINE.split(arrived + piece)
         for line in lines:
             yield line
@@ -197,6 +215,8 @@ def _refuse_constant(constant: str) -> None:
 
 def _is_the_response(message: Any, request_id: str) -> bool:
     """Say whether a message is the response to the request, and not a notice."""
+    # Left out on purpose: a response whose `jsonrpc` member is missing or is not
+    # "2.0". It is read like any other response.
     if not isinstance(message, dict) or "method" in message:
         return False
     if "error" in message and message.get("id") is None:
@@ -233,7 +253,7 @@ def _tools_of(page: Mapping[str, Any]) -> list[Tool]:
 
 
 def _seconds_to_live(page: Mapping[str, Any]) -> float:
-    # The specification's default is 0, and a negative lifetime counts as 0.
+    # A missing lifetime counts as 0, and so does a negative one.
     milliseconds = page.get("ttlMs", 0)
     if type(milliseconds) is not int:
         raise _unreadable()

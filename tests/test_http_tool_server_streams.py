@@ -35,6 +35,8 @@ THE_RESPONSE = '{"jsonrpc":"2.0","id":ID,"result":' + json.dumps(A_RESULT) + "}"
         # A comment line keeps the connection open, and an event may have no data.
         f": keep-alive\n\nevent: message\nid: 1\n\ndata: {THE_RESPONSE}\n\n",
         f"event: message\r\nid: 7\r\ndata:{THE_RESPONSE}\r\n\r\n",
+        # A stream may start with a byte order mark.
+        f"\ufeffdata: {THE_RESPONSE}\n\n",
         # A line may end with a carriage return alone.
         f"data: {THE_RESPONSE}\r\r",
         # The data of one event may be sent as several lines.
@@ -95,7 +97,8 @@ class _Pieces(httpx.AsyncByteStream):
 
 
 async def test_a_streamed_list_is_read_like_a_plain_one() -> None:
-    stream = 'data: {"jsonrpc":"2.0","id":ID,"result":{"tools":[],"ttlMs":1000}}\n\n'
+    result = '{"tools":[],"ttlMs":1000,"cacheScope":"private"}'
+    stream = f'data: {{"jsonrpc":"2.0","id":ID,"result":{result}}}\n\n'
 
     tool_list = await server_with(body_reply(stream, "text/event-stream")).list_tools(
         CREDENTIAL

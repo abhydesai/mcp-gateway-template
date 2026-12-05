@@ -47,7 +47,7 @@ Stage 3:
 - [x] 9. The server client on `httpx`. Proof, with `httpx.MockTransport`: the request it
       sends for a list and for a call, a plain reply and a streamed reply read to the
       same result, pages followed to the end, each server failure, and rule 11.
-- [ ] 10. The caller directory, the grants, the credentials, the approved tools, the
+- [x] 10. The caller directory, the grants, the credentials, the approved tools, the
       recorder and the clock, then the wiring from a settings file. Proof: an app built
       from a settings file answers a list and a call against a made-up transport, and
       writes the records.
@@ -95,7 +95,8 @@ Checked on 2026-12-05, for the server client:
 - A cursor is opaque text, an empty one is still a cursor, and a missing `nextCursor`
   ends the list. Every page of a list has the same `cacheScope`.
 - A missing `ttlMs` counts as 0, and so does a negative one. The specification gives
-  no default for a missing `cacheScope`, and the client reads it as `private`.
+  no default for a missing `cacheScope`. The client does not keep a list that lacks
+  either field, and reads it as `private`.
 - A `resultType` the client does not know is not valid.
 - The specification gives a status for a few JSON-RPC errors only (400 for a header
   that disagrees, a wrong version and a missing `_meta` field, 404 for an unknown
@@ -103,7 +104,7 @@ Checked on 2026-12-05, for the server client:
 
 ## Notes for the next session
 
-Steps 1 to 8 are merged. Step 9 is built on the branch `build-step-9`. Step 10
+Steps 1 to 9 are merged. Step 10 is built on the branch `build-step-10`. Step 11
 comes next.
 
 - `GatewayParts` holds every part the handler uses: the caller directory, the access
@@ -112,20 +113,24 @@ comes next.
 - `answer_in_time` in `mcp_gateway/server_time_limit.py` holds one wait on a server
   to the `timeout_seconds` its `ToolServer` gives. The server client of step 9 takes
   its `timeout_seconds` from the server's entry in the settings.
-- `create_app` in `mcp_gateway/create_app.py` takes `GatewayParts`. The wiring of
-  step 10 builds the parts from a settings file and adds Uvicorn, which is not a
-  dependency yet.
-- `HttpToolServer` in `mcp_gateway/http_tool_server.py` takes a `Server` and an
-  `httpx.AsyncClient`. The wiring of step 10 builds one per server of the settings,
-  all on one client. It sends no `io.modelcontextprotocol/clientInfo`, which the
-  specification says a client should send. Step 10 can add it with the gateway's
-  version.
+- `create_app` in `mcp_gateway/create_app.py` takes `GatewayParts`, and a `lifespan`
+  that the wiring uses to close its `httpx` client.
+- `build_gateway_parts` in `mcp_gateway/gateway_from_settings.py` takes a
+  `GatewayConfig` and an `httpx.AsyncClient`. The approval command of step 11 and the
+  example of step 12 can build their parts with it. `http_client_for_servers` gives
+  the client, which stores no cookies, and takes a transport for a test.
+- `HttpToolServer` in `mcp_gateway/http_tool_server.py` sends no
+  `io.modelcontextprotocol/clientInfo`, which the specification says a client should
+  send. It needs the gateway's version, and the package is not installed, so its
+  version cannot be read at run time yet.
+- The records go to the logger `mcp_gateway.call_records`. The README of step 13 can
+  show a record line and the command that starts the gateway.
 - The app replaces the message of `ServerFailedError` and `ServerTimeoutError` with a
   fixed text. `ServerAnsweredWithErrorError` holds a server's code and a message the
   gateway wrote, so the app sends it as it is.
 - `without_its_text` in `mcp_gateway/error_without_its_text.py` gives a log line an
-  error's class and stack and leaves its text out. The two log lines for a recorder
-  that failed still use `logger.exception`.
+  error's class and stack and leaves its text out. Every log line the gateway writes
+  for an error uses it.
 - A request cancelled while its last record is written waits for the write, in
   `_write_last_record`. Step 8 checked this under the endpoint. On the app as built,
   a cancelled request waits idle and ends when the record is written. Under
@@ -133,13 +138,11 @@ comes next.
   cancelled again on each pass of the loop, so the wait keeps the loop busy until the
   recorder returns. The record is still written and the request still ends. The app
   has no such middleware, and the comment at `_write_last_record` says so.
-- `TokenBucketRateLimiter` takes `burst`, `per_second` and the clock. The wiring of
-  step 10 builds it from the `rate_limit` section of the settings.
 - A made-up tool server in `tests/made_up_parts.py` that a test gives no tools lists
   the usual ones of its place in `MadeUpGateway`, all approved.
 - The record of a tool call that is rate-limited names its server and its tool, because
   the name is split before the rate limit.
 - The handler returns the whole JSON-RPC response, with `jsonrpc`, `id` and `result`.
 - The `server/discover` result holds no `io.modelcontextprotocol/serverInfo`, which the
-  specification says a server should send. Step 10 can add it once the gateway's
-  version can be read at run time.
+  specification says a server should send. It waits on the same version as
+  `clientInfo`.

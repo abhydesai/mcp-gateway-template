@@ -143,6 +143,29 @@ async def test_a_header_sent_twice_gets_400_and_reaches_no_server(
     assert [record.outcome for record in gateway.recorder.records] == ["invalid_request"]
 
 
+@pytest.mark.parametrize("method", ["tools/list", "server/discover"])
+async def test_two_name_headers_get_400_on_a_request_that_is_not_a_call(
+    method: str,
+) -> None:
+    gateway = MadeUpGateway()
+    headers, raw_body = mcp_request(method, request_id=7)
+    sent = [
+        ("Mcp-Name", "notes__get_note"),
+        ("Mcp-Name", "notes__get_note"),
+        *headers.items(),
+        *WITH_KNOWN_KEY.items(),
+    ]
+
+    async with client_of(gateway) as client:
+        response = await client.post(MCP_PATH, content=raw_body, headers=sent)
+
+    assert response.status_code == 400
+    assert is_a_json_rpc_error(response, -32020)
+    assert response.json()["id"] == 7
+    assert gateway.notes.listed_with == []
+    assert [record.outcome for record in gateway.recorder.records] == ["invalid_request"]
+
+
 async def test_the_error_for_an_unsupported_version_names_the_supported_ones() -> None:
     headers, raw_body = A_DISCOVER
 

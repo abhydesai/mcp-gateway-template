@@ -19,9 +19,10 @@ of the settings file and the approved tools file, and the function that reads an
 an MCP request are built. So is the request handler, which answers `server/discover`,
 lists a caller's granted and approved tools, sends a granted and approved tool call to
 its server within the server's time limit and writes the records. The rate limiter
-is built too, and so are the HTTP app with `POST /mcp` and `GET /healthz` and the
-client that reaches a server. All of it so far runs only in the tests: the wiring
-from a settings file is not built, so there is no server to start.
+is built too, and so are the HTTP app with `POST /mcp` and `GET /healthz`, the
+client that reaches a server and the wiring that builds the app from a settings
+file. The gateway starts under Uvicorn. The approval command, the example servers
+and the example settings to start from are not built yet.
 `docs/SPEC.md` describes how the gateway will work, and
 `docs/work/build-the-gateway.md` lists the build steps.
 

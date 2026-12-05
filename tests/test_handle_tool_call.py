@@ -19,6 +19,7 @@ from tests.made_up_parts import (
     KEY_OF_AGENT_FOR_ALICE,
     KEY_OF_AGENT_FOR_BOB,
     KEY_OF_AGENT_FOR_NOBODY,
+    TEXT_OF_A_RECORDER_ERROR,
     CallTheServerGot,
     MadeUpAccessPolicy,
     MadeUpGateway,
@@ -284,13 +285,13 @@ async def test_no_record_holds_arguments_or_a_result(name: str) -> None:
 class RecorderThatCannotWriteAllowed(RecordingCallRecorder):
     async def record(self, call: CallRecord) -> None:
         if call.outcome == "allowed":
-            raise RuntimeError("the made-up call recorder was told to fail")
+            raise RuntimeError(TEXT_OF_A_RECORDER_ERROR)
         self.records.append(call)
 
 
-async def test_when_the_allowed_record_cannot_be_written_the_server_is_not_reached() -> (
-    None
-):
+async def test_when_the_allowed_record_cannot_be_written_the_server_is_not_reached(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     gateway = MadeUpGateway(recorder=RecorderThatCannotWriteAllowed())
 
     with pytest.raises(CallNotRecordedError) as refused:
@@ -302,6 +303,10 @@ async def test_when_the_allowed_record_cannot_be_written_the_server_is_not_reach
 
     assert (refused.value.status, refused.value.request_id) == (503, 7)
     assert gateway.notes.calls == []
+    # The log line names the failure and the error's class, and not the error's text.
+    assert "could not be written" in caplog.text
+    assert "RuntimeError" in caplog.text
+    assert TEXT_OF_A_RECORDER_ERROR not in caplog.text
     [record] = gateway.recorder.records
     assert (record.outcome, record.server_name, record.tool_name) == (
         "not_recorded",

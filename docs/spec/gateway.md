@@ -22,7 +22,9 @@ JSON object. `GET` and `DELETE` on `/mcp` get 405.
 
 An `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header that is sent more than
 once is read as its values joined with a comma, as HTTP reads it. The joined text
-differs from the body, so the request is refused.
+differs from the body, so the request is refused. An `Mcp-Name` header with more than
+one value is refused on the other two methods too, where the name is not compared
+with the body.
 
 The specification lets a client send a name that is not plain ASCII in `Mcp-Name` in a
 base64 form. The gateway does not read that form, because every tool name it serves is
@@ -49,6 +51,12 @@ server and writes no record.
 `gateway.toml` holds no secrets. Each key and credential is read from the environment
 variable that the file names. The path of the file comes from `GATEWAY_CONFIG` and
 defaults to `./gateway.toml`.
+
+The gateway is started with Uvicorn, which builds the app from the settings:
+
+```sh
+uv run uvicorn --factory mcp_gateway.gateway_from_settings:create_app_from_environment
+```
 
 ```toml
 approved_tools_file = "approved_tools.json"  # relative to this file
@@ -281,7 +289,7 @@ class Clock(Protocol):
 | `ApprovedTools` | The approved tools file, read at startup |
 | `ToolServer` | One client for a server that speaks revision 2026-07-28 over Streamable HTTP, on `httpx` |
 | `RateLimiter` | A token bucket per caller, in memory |
-| `CallRecorder` | One JSON line per record through Python's logger |
+| `CallRecorder` | One JSON line per record through Python's logger `mcp_gateway.call_records`, at INFO |
 | `Clock` | The machine's monotonic clock and its time of day |
 
 The tests use a made-up tool server whose tools and results are fixed by a test and which
@@ -306,7 +314,12 @@ async def handle_mcp_request(
     headers: Mapping[str, str],
     raw_body: bytes,
 ) -> Mapping[str, object]: ...
-def create_app(parts: GatewayParts) -> Starlette: ...
+def http_client_for_servers(
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.AsyncClient: ...
+def create_app(
+    parts: GatewayParts, lifespan: Lifespan[Starlette] | None = None
+) -> Starlette: ...
 def create_app_from_environment() -> Starlette: ...
 async def approve_tools(
     config: GatewayConfig, server_name: str, caller: Caller, file: Path
@@ -317,6 +330,14 @@ async def approve_tools(
 implementation of each other swap point. The request handler takes the body as bytes and
 reads it after it has found the caller, so an unknown key is refused before the body is
 checked. `read_mcp_request` is also what the example servers read a request with.
+
+`build_gateway_parts` is the wiring function. Every server is reached with the one
+client of `http_client_for_servers`, which stores no cookies, so a cookie a server
+sets on one caller's request is not sent with another caller's.
+`create_app_from_environment` loads the settings, builds the parts and the app, and
+closes the client when the app stops. It lets the loggers under `mcp_gateway` through
+at INFO, the level of the records, and adds a handler to standard error when the
+process has set up no logging of its own.
 
 ## How each step decides
 
@@ -358,9 +379,9 @@ checked. `read_mcp_request` is also what the example servers read a request with
   as the same for every caller is kept once for the server. Any other list is kept for
   that caller only. A list of several pages lives as long as its page with the
   shortest lifetime, and is the same for every caller only when every page says so.
-  A list with no lifetime or no scope is not kept and is for that caller only. A
-  failed fetch is not kept. Two requests that miss the cache at
-  the same moment both fetch, and the later list replaces the earlier, also when only
+  A list with a page that has no lifetime or no scope is not kept and is for that
+  caller only. A failed fetch is not kept. Two requests that miss the cache at the
+  same moment both fetch, and the later list replaces the earlier, also when only
   one of the two is the same for every caller, or the later one has no lifetime. A
   list that is the same for every caller replaces the list kept for each caller of
   the server. The cache is per copy of the gateway. The approval check of a call reads the
@@ -412,7 +433,10 @@ checked. `read_mcp_request` is also what the example servers read a request with
   up, is recorded as `cancelled`. If it was a call, its server may already have acted.
   The write of a last record is finished even if the request is cancelled during it,
   and that record stays the request's last one.
-  A record never holds arguments, a result, a key or a credential.
+  A record never holds arguments, a result, a key or a credential. The built
+  recorder writes to Python's logger, which does not raise when a line cannot be
+  written, so it never refuses a call. A recorder that must not lose a record is
+  another implementation of `CallRecorder`.
 
 ## Errors
 
@@ -446,8 +470,9 @@ Bearer`, and a 405 carries `Allow` with the methods the path takes. For a failed
 the message is the gateway's own fixed text and the error holds no `data`, whatever
 the server client put in its error. For a server's JSON-RPC error the message is the
 gateway's own too, and the server's message and `data` are not sent. A log line for
-a failed list read or for an error the gateway did not expect holds the error's
-class and the lines of code it passed through, and not the error's own text. A path
+a failed list read, a record that could not be written or an error the gateway did
+not expect holds the error's class and the lines of code it passed through, and not
+the error's own text. A path
 with a slash added, such as `/mcp/`, is a path the gateway does not serve, and the
 caller is not redirected.
 
