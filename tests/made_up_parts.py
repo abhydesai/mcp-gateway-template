@@ -39,6 +39,8 @@ CREDENTIALS = {
     (AGENT_FOR_BOB, "notes"): "notes-token-of-bob",
     (AGENT_FOR_NOBODY, "glossary"): "glossary-token-of-report-agent",
 }
+# Raised under this name, so the stack in a log line does not hold the text itself.
+TEXT_OF_A_RECORDER_ERROR = "the made-up call recorder was told to fail"
 A_COMPLETE_RESULT = ToolCallResult(
     body={"resultType": "complete", "content": []}, kind="complete"
 )
@@ -196,7 +198,7 @@ class RecordingCallRecorder:
 
     async def record(self, call: CallRecord) -> None:
         if self.fails:
-            raise RuntimeError("the made-up call recorder was told to fail")
+            raise RuntimeError(TEXT_OF_A_RECORDER_ERROR)
         self.records.append(call)
 
 

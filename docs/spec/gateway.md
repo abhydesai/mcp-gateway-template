@@ -22,7 +22,9 @@ JSON object. `GET` and `DELETE` on `/mcp` get 405.
 
 An `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header that is sent more than
 once is read as its values joined with a comma, as HTTP reads it. The joined text
-differs from the body, so the request is refused.
+differs from the body, so the request is refused. An `Mcp-Name` header with more than
+one value is refused on the other two methods too, where the name is not compared
+with the body.
 
 The specification lets a client send a name that is not plain ASCII in `Mcp-Name` in a
 base64 form. The gateway does not read that form, because every tool name it serves is
@@ -358,9 +360,9 @@ checked. `read_mcp_request` is also what the example servers read a request with
   as the same for every caller is kept once for the server. Any other list is kept for
   that caller only. A list of several pages lives as long as its page with the
   shortest lifetime, and is the same for every caller only when every page says so.
-  A list with no lifetime or no scope is not kept and is for that caller only. A
-  failed fetch is not kept. Two requests that miss the cache at
-  the same moment both fetch, and the later list replaces the earlier, also when only
+  A list with a page that has no lifetime or no scope is not kept and is for that
+  caller only. A failed fetch is not kept. Two requests that miss the cache at the
+  same moment both fetch, and the later list replaces the earlier, also when only
   one of the two is the same for every caller, or the later one has no lifetime. A
   list that is the same for every caller replaces the list kept for each caller of
   the server. The cache is per copy of the gateway. The approval check of a call reads the
@@ -446,8 +448,9 @@ Bearer`, and a 405 carries `Allow` with the methods the path takes. For a failed
 the message is the gateway's own fixed text and the error holds no `data`, whatever
 the server client put in its error. For a server's JSON-RPC error the message is the
 gateway's own too, and the server's message and `data` are not sent. A log line for
-a failed list read or for an error the gateway did not expect holds the error's
-class and the lines of code it passed through, and not the error's own text. A path
+a failed list read, a record that could not be written or an error the gateway did
+not expect holds the error's class and the lines of code it passed through, and not
+the error's own text. A path
 with a slash added, such as `/mcp/`, is a path the gateway does not serve, and the
 caller is not redirected.
 

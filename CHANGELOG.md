@@ -39,6 +39,10 @@ the same day adds a number, as in `2026-12-04.1`.
   `httpx` is now a dependency of the package.
 - The log lines for a failed list read and for an error the gateway did not expect
   no longer hold the error's own text.
+- A tool list from a server is kept only when the server gives both `ttlMs` and
+  `cacheScope`. An event stream may start with a byte order mark. An `Mcp-Name`
+  header with more than one value is refused on every method. The log lines for a
+  record that could not be written no longer hold the error's own text.
 - `ai-code-review` runs on each pull request into `main` from a branch of the repo, from
   `.github/workflows/review-pull-requests.yaml`. It needs `OPENROUTER_API_KEY` and
   `ANTHROPIC_API_KEY` in the repo's Actions secrets.

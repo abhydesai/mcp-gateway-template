@@ -95,7 +95,8 @@ Checked on 2026-12-05, for the server client:
 - A cursor is opaque text, an empty one is still a cursor, and a missing `nextCursor`
   ends the list. Every page of a list has the same `cacheScope`.
 - A missing `ttlMs` counts as 0, and so does a negative one. The specification gives
-  no default for a missing `cacheScope`, and the client reads it as `private`.
+  no default for a missing `cacheScope`. The client does not keep a list that lacks
+  either field, and reads it as `private`.
 - A `resultType` the client does not know is not valid.
 - The specification gives a status for a few JSON-RPC errors only (400 for a header
   that disagrees, a wrong version and a missing `_meta` field, 404 for an unknown
@@ -103,8 +104,7 @@ Checked on 2026-12-05, for the server client:
 
 ## Notes for the next session
 
-Steps 1 to 8 are merged. Step 9 is built on the branch `build-step-9`. Step 10
-comes next.
+Steps 1 to 9 are merged. Step 10 comes next.
 
 - `GatewayParts` holds every part the handler uses: the caller directory, the access
   policy, the credentials, the approved tools, the tool servers, the tool list cache,
@@ -124,8 +124,8 @@ comes next.
   fixed text. `ServerAnsweredWithErrorError` holds a server's code and a message the
   gateway wrote, so the app sends it as it is.
 - `without_its_text` in `mcp_gateway/error_without_its_text.py` gives a log line an
-  error's class and stack and leaves its text out. The two log lines for a recorder
-  that failed still use `logger.exception`.
+  error's class and stack and leaves its text out. Every log line the gateway writes
+  for an error uses it.
 - A request cancelled while its last record is written waits for the write, in
   `_write_last_record`. Step 8 checked this under the endpoint. On the app as built,
   a cancelled request waits idle and ends when the record is written. Under

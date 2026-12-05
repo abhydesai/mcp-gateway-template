@@ -12,6 +12,7 @@ from mcp_gateway.handle_mcp_request import handle_mcp_request
 from tests.made_up_parts import (
     A_COMPLETE_RESULT,
     KEY_OF_AGENT_FOR_ALICE,
+    TEXT_OF_A_RECORDER_ERROR,
     MadeUpGateway,
     MadeUpToolServer,
     RecorderThatPausesInALastRecord,
@@ -25,13 +26,13 @@ from tests.made_up_parts import (
 class RecorderThatCanOnlyWriteAllowed(RecordingCallRecorder):
     async def record(self, call: CallRecord) -> None:
         if call.outcome != "allowed":
-            raise RuntimeError("the made-up call recorder was told to fail")
+            raise RuntimeError(TEXT_OF_A_RECORDER_ERROR)
         self.records.append(call)
 
 
-async def test_when_a_calls_last_record_cannot_be_written_the_result_is_returned() -> (
-    None
-):
+async def test_when_a_calls_last_record_cannot_be_written_the_result_is_returned(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     gateway = MadeUpGateway(
         recorder=RecorderThatCanOnlyWriteAllowed(),
     )
@@ -42,6 +43,10 @@ async def test_when_a_calls_last_record_cannot_be_written_the_result_is_returned
         *mcp_request("tools/call", name="notes__get_note"),
     )
 
+    # The log line names the failure and the error's class, and not the error's text.
+    assert "The call recorder failed." in caplog.text
+    assert "RuntimeError" in caplog.text
+    assert TEXT_OF_A_RECORDER_ERROR not in caplog.text
     assert response["result"] == A_COMPLETE_RESULT.body
     assert len(gateway.notes.calls) == 1
     assert [record.outcome for record in gateway.recorder.records] == ["allowed"]

@@ -103,13 +103,18 @@ async def test_a_list_is_read_into_its_tools_its_lifetime_and_who_it_is_for() ->
 @pytest.mark.parametrize(
     ("fields", "seconds_to_live", "same_for_every_caller"),
     [
-        # The specification's default lifetime is 0, and a negative one counts as 0.
         ({}, 0.0, False),
+        # Each of the two fields missing on its own.
+        ({"ttlMs": 1500}, 0.0, False),
+        ({"cacheScope": "public"}, 0.0, False),
+        ({"ttlMs": 1500, "cacheScope": "a scope the gateway does not know"}, 0.0, False),
+        # A negative lifetime counts as 0.
         ({"ttlMs": -5, "cacheScope": "private"}, 0.0, False),
-        ({"ttlMs": 1500, "cacheScope": "a scope the gateway does not know"}, 1.5, False),
+        ({"ttlMs": -5, "cacheScope": "public"}, 0.0, True),
+        ({"ttlMs": 1500, "cacheScope": "private"}, 1.5, False),
     ],
 )
-async def test_a_list_with_no_lifetime_or_scope_is_kept_for_no_time_and_one_caller(
+async def test_a_list_with_no_lifetime_or_no_scope_is_not_kept_and_for_one_caller(
     fields: dict[str, object], seconds_to_live: float, same_for_every_caller: bool
 ) -> None:
     result = {"tools": [GET_NOTE]} | fields

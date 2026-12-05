@@ -191,8 +191,12 @@ async def _call_tool(
         raise _unknown_tool(so_far, not_served_as)
     try:
         await parts.recorder.record(_record_of(parts, so_far, "allowed"))
-    except Exception:
-        logger.exception("The record that a call was allowed could not be written.")
+    except Exception as error:
+        # The error's own text is not logged, as for a failed list read.
+        logger.error(
+            "The record that a call was allowed could not be written.",
+            exc_info=without_its_text(error),
+        )
         raise CallNotRecordedError(
             "The call could not be recorded, so it was not sent."
         ) from None
@@ -305,5 +309,5 @@ async def _write_or_log(
     """Write the record. A failing recorder is logged and does not stop the reply."""
     try:
         await parts.recorder.record(_record_of(parts, so_far, outcome))
-    except Exception:
-        logger.exception("The call recorder failed.")
+    except Exception as error:
+        logger.error("The call recorder failed.", exc_info=without_its_text(error))

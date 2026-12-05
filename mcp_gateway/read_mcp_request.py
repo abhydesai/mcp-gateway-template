@@ -104,4 +104,8 @@ def _checked_params(
             raise HeaderMismatchError(
                 "The Mcp-Name header is missing or differs from `params.name`."
             )
+    elif "," in headers.get("mcp-name", ""):
+        # A header sent twice is read as its values joined with a comma. No other
+        # method compares the name with the body, so it is refused here.
+        raise HeaderMismatchError("The Mcp-Name header holds more than one value.")
     return params
