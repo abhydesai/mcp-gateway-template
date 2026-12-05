@@ -32,7 +32,7 @@ Stage 1:
 
 Stage 2:
 
-- [ ] 5. Tool names and `tools/call`: the split, the access check, the credential, the
+- [x] 5. Tool names and `tools/call`: the split, the access check, the credential, the
       `allowed` record and the server call. Proof: rules 2 (two records), 4 (calls), 7,
       9, 10, 12, 13, 14, 16 and 17.
 - [ ] 6. Approved tools, the tool list cache and `tools/list`. Proof: rules 4 (list), 5,
@@ -64,11 +64,7 @@ Stage 4:
 
 ## Open questions
 
-- A tool can mark a parameter with `x-mcp-header` in its `inputSchema`. A client must
-  then repeat that parameter in an `Mcp-Param-<name>` header, and a server refuses a
-  call where the header is missing. Decide before step 5 how the gateway sends these
-  headers to the server: pass on the ones the caller sent, or make them from the call's
-  arguments and the approved definition. `ToolServer.call_tool` takes no headers today.
+None.
 
 Checked against the published specification on 2026-12-04, for the steps that use them:
 
@@ -88,15 +84,24 @@ Checked against the published specification on 2026-12-04, for the steps that us
 
 ## Notes for the next session
 
-Steps 1 to 3 are merged. Step 4 is built on the branch `build-step-4`. Step 5 comes
-next, after the open question above is decided.
+Steps 1 to 4 are merged. Step 5 is built on the branch `build-step-5`. Step 6 comes
+next.
 
-- `GatewayParts` holds the four parts the handler uses so far: the caller directory, the
-  rate limiter, the recorder and the clock. Step 5 adds the access policy, the
-  credentials and the tool servers. Step 6 adds the approved tools and the tool list
-  cache.
-- In the handler `tools/call` and `tools/list` raise `NotImplementedError`. One test in
-  `tests/test_handle_mcp_request.py` holds that, and steps 5 and 6 replace it.
+- `GatewayParts` holds the parts the handler uses so far: the caller directory, the
+  access policy, the credentials, the tool servers, the rate limiter, the recorder and
+  the clock. Step 6 adds the approved tools and the tool list cache.
+- A granted call is sent without the approval check. Step 6 adds the check in
+  `_call_tool` in `mcp_gateway/handle_mcp_request.py`, between the access check and
+  the `allowed` record, where a comment marks the place.
+- In the handler `tools/list` raises `NotImplementedError`. One test in
+  `tests/test_handle_mcp_request.py` holds that, and step 6 replaces it.
+- The time limit per server is step 7. Until then a server that does not answer is
+  waited for.
+- `ToolServer` has no way yet to hand back a JSON-RPC error from a server, which the
+  spec passes on to the caller with the server's code. Step 9 builds it with the
+  server client.
+- A request that is cancelled while its server answers writes the `allowed` record and
+  no last record.
 - The handler returns the whole JSON-RPC response, with `jsonrpc`, `id` and `result`.
 - The `server/discover` result holds no `io.modelcontextprotocol/serverInfo`, which the
   specification says a server should send. Step 8 or 10 can add it once the gateway's

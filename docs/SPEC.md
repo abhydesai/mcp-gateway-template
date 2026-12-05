@@ -44,10 +44,15 @@ Built:
 - The request handler, in `mcp_gateway/handle_mcp_request.py`: the key, the request
   check, the rate limit, the method choice, the `server/discover` answer and the last
   record. It runs in the tests on made-up parts.
+- Tool names, in `mcp_gateway/gateway_tool_names.py`: making a gateway name and
+  splitting one into its server and its tool.
+- `tools/call` in the request handler: the name, the access check, the credential, the
+  `allowed` record, the one call to the server and the result returned as it came.
 
-Not built yet: everything else on this page. In the handler `tools/list` and
-`tools/call` raise `NotImplementedError`. There is no HTTP endpoint and no server to
-start. `docs/work/build-the-gateway.md` lists the build steps.
+Not built yet: everything else on this page. A granted call is sent without the
+approval check, which is built with `tools/list`. In the handler `tools/list` raises
+`NotImplementedError`. There is no HTTP endpoint and no server to start.
+`docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works
 

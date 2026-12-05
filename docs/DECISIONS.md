@@ -178,3 +178,29 @@ built.
   from a fork are skipped.
 - Rejected or not built: only the run by hand from a local checkout. It stays available
   for a change whose pull request is not open yet.
+
+### 2026-12-04: a request the request check refuses takes nothing from the rate limit
+
+- Why: the check runs before the rate limit, so a rate-limited answer can repeat the
+  request's `id`, and a malformed request costs the gateway little.
+- Rejected or not built: taking one from the limit for every request with a known key,
+  which also slows a caller that sends many malformed requests.
+
+### 2026-12-04: the gateway passes a caller's `Mcp-Param-` headers on to the server
+
+- Why: a server can mark a tool parameter with `x-mcp-header`, and it then refuses a
+  call whose `Mcp-Param-<name>` header is missing or differs from the body. The tool
+  list keeps each definition as the server gave it, so a caller that follows the
+  specification already sends these headers. Passing them on unchanged leaves the
+  arguments unread, and the server still checks each header against the body.
+- Rejected or not built: making the headers in the gateway from the call's arguments
+  and the approved definition, which reads the arguments and needs the specification's
+  encoding rules. A caller that leaves the headers out gets the server's refusal.
+
+### 2026-12-04: a call whose `allowed` record cannot be written ends as `not_recorded`
+
+- Why: the caller gets 503 and the call is not sent, and the request's last record
+  needs an outcome that says so. The recorder may work again by the time the last
+  record is written.
+- Rejected or not built: `gateway_failed`, which is the outcome for an error the gateway
+  did not expect. This failure has its own row in the errors table.

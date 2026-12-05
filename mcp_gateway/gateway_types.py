@@ -15,6 +15,7 @@ Outcome = Literal[
     "unknown_tool",
     "refused",  # no grant
     "not_approved",  # a new or changed definition
+    "not_recorded",  # the `allowed` record could not be written, so the call was not sent
     "server_failed",
     "server_timeout",
     "gateway_failed",  # an error the gateway did not expect
