@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 
 from mcp_gateway.approved_tool_lists import equal_as_json
+from mcp_gateway.approved_tools_file import load_approved_tools_file
 from mcp_gateway.gateway_errors import ApprovalError, GatewayError, SettingsError
 from mcp_gateway.gateway_from_settings import (
     DEFAULT_SETTINGS_FILE,
@@ -44,7 +45,8 @@ async def approve_tools(
 
     Raises ApprovalError, and leaves the file as it was, for a server or a caller the
     settings do not hold, a caller with no grant on the server, and a list with a
-    tool the gateway could not serve.
+    tool the gateway could not serve. A server that fails or does not answer in time
+    raises its own GatewayError, and the file is as it was then too.
     """
     parts = build_gateway_parts(config, http_client)
     if server_name not in parts.tool_servers:
@@ -60,8 +62,11 @@ async def approve_tools(
     server = parts.tool_servers[server_name]
     listed = (await answer_in_time(server, server.list_tools(credential))).tools
     definitions = _definitions_to_approve(server_name, listed)
-    approved = config.approved_tools.get(server_name, {})
-    _write_approved_tools(file, {**config.approved_tools, server_name: definitions})
+    # The file is read now, and not taken from the settings loaded earlier, so a
+    # server approved since then keeps its part.
+    on_file = load_approved_tools_file(file)
+    approved = on_file.get(server_name, {})
+    _write_approved_tools(file, {**on_file, server_name: definitions})
     return ApprovalChanges(
         added=tuple(name for name in definitions if name not in approved),
         changed=tuple(
@@ -83,7 +88,9 @@ def _definitions_to_approve(
         fault = why_an_agent_cannot_use(gateway_name)
         if fault is not None:
             # `!r`, because the name is text the server chose.
-            raise ApprovalError(f"The tool {tool.name!r} is refused: its name {fault}.")
+            raise ApprovalError(
+                f"The tool {tool.name!r} is refused: its gateway name {fault}."
+            )
         if tool.name in definitions:
             # The file holds one definition per name, and which of the two a person
             # approved would not show in it.

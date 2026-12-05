@@ -74,9 +74,12 @@ Built:
 - The approval command, in `mcp_gateway/approve_tools.py`: it reads one server's tool
   list as one caller sees it and writes it as the server's part of the approved tools
   file.
+- The two example servers, in `examples/notes_server.py` and
+  `examples/glossary_server.py`, with `examples/gateway.toml` and
+  `examples/approved_tools.json`, which put both behind the gateway.
 
-Not built yet: the two example servers with their settings, and
-the files a user copies to start (`gateway.example.toml` and `.env.example`).
+Not built yet: the files a user copies to start (`gateway.example.toml` and
+`.env.example`).
 `docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works

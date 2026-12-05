@@ -1,0 +1,56 @@
+# The settings for trying the gateway on one machine, over the two example servers.
+
+approved_tools_file = "approved_tools.json"
+
+[rate_limit]
+burst = 20
+per_second = 2.0
+
+[[servers]]
+name = "notes"
+url = "http://127.0.0.1:8101/mcp"
+timeout_seconds = 30
+
+[[servers]]
+name = "glossary"
+url = "http://127.0.0.1:8102/mcp"
+timeout_seconds = 30
+
+# One agent that acts for alice. On the notes server it uses alice's credential.
+[[callers]]
+agent = "support-agent"
+acts_for = "alice"
+key_env = "SUPPORT_AGENT_FOR_ALICE_GATEWAY_KEY"
+
+[[callers.grants]]
+server = "notes"
+tools = ["search_notes", "get_note"]
+credential_env = "NOTES_TOKEN_ALICE"
+
+[[callers.grants]]
+server = "glossary"
+credential_env = "GLOSSARY_READ_TOKEN"
+
+# The same agent acting for bob is another caller, with bob's credential.
+[[callers]]
+agent = "support-agent"
+acts_for = "bob"
+key_env = "SUPPORT_AGENT_FOR_BOB_GATEWAY_KEY"
+
+[[callers.grants]]
+server = "notes"
+tools = ["search_notes", "get_note"]
+credential_env = "NOTES_TOKEN_BOB"
+
+[[callers.grants]]
+server = "glossary"
+credential_env = "GLOSSARY_READ_TOKEN"
+
+# An agent that acts for nobody, with the glossary only.
+[[callers]]
+agent = "report-agent"
+key_env = "REPORT_AGENT_GATEWAY_KEY"
+
+[[callers.grants]]
+server = "glossary"
+credential_env = "GLOSSARY_READ_TOKEN"
