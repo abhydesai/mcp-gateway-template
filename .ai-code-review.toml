@@ -1,0 +1,5 @@
+# Settings of ai-code-review for this repo. It reads this file from the base commit.
+
+# The default of $2.00 stopped the review of a pull request of 18 files before it
+# completed.
+spending_cap_per_review_usd = 2.5
