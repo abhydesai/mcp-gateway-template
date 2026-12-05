@@ -150,13 +150,11 @@ the errors.
 
 The server must speak revision 2026-07-28 of MCP over Streamable HTTP.
 
-1. Copy the example settings, and start an approved tools file that approves nothing.
-   Copy `.env.example` to `.env` too, if you have no `.env` yet:
+1. Copy the example settings, and start an approved tools file that approves nothing:
 
    ```sh
    cp gateway.example.toml gateway.toml
    echo '{}' > approved_tools.json
-   cp .env.example .env
    ```
 
 2. In `gateway.toml`, set the server's name and URL, the caller, and the tools of the
