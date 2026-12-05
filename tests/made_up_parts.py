@@ -153,6 +153,7 @@ class MadeUpToolServer:
     same_for_every_caller: bool = False
     list_fails_with: Exception | None = None
     listed_with: list[str | None] = field(default_factory=list)  # one credential a list
+    timeout_seconds: float = 30.0
 
     async def list_tools(self, credential: str | None) -> ToolList:
         self.listed_with.append(credential)

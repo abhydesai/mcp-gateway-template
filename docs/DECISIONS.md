@@ -240,3 +240,20 @@ built.
   files before it completed, and that review gave no findings. The cap is set in
   `.ai-code-review.toml`.
 - Rejected or not built: keeping the default of $2.00.
+
+### 2026-12-04: each tool server carries its own time limit, and the handler applies it
+
+- Why: `ToolServer` gives `timeout_seconds`, and the request handler holds each list
+  read and each call to it. The limit then holds for any implementation of
+  `ToolServer`, and `GatewayParts` keeps one mapping of servers by name.
+- Rejected or not built: a second mapping in `GatewayParts` from a server's name to
+  its time limit, which has to be kept in step with the first.
+
+### 2026-12-04: a call and the list read of its approval check each get the full limit
+
+- Why: a slow list read does not shorten the time the call has, and a call cut short
+  may already have changed something on its server. The list is usually served from
+  the cache, so most calls wait on the server once.
+- Rejected or not built: one limit shared by both, under which a caller never waits
+  longer than `timeout_seconds`. Now a call whose list is not kept can wait up to
+  twice the limit.

@@ -45,6 +45,11 @@ class ApprovedTools(Protocol):
 
 
 class ToolServer(Protocol):
+    @property
+    def timeout_seconds(self) -> float:
+        """Return how long the gateway waits for one list or one call of the server."""
+        ...
+
     async def list_tools(self, credential: str | None) -> ToolList:
         """Return every tool the server lists for the credential, all pages read."""
         ...

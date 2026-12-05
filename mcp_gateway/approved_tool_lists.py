@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import Literal
 
 from mcp_gateway.gateway_types import Caller, Tool, ToolList, ToolName
+from mcp_gateway.server_time_limit import answer_in_time
 from mcp_gateway.swap_points import GatewayParts
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,8 @@ async def _fetch_and_keep(
     """Fetch the server's list for the caller, keep it and log each withheld tool."""
     # Two requests that miss at the same moment both fetch, and the later list
     # replaces the earlier. A fetch that raises keeps nothing.
-    tool_list = await parts.tool_servers[server_name].list_tools(credential)
+    server = parts.tool_servers[server_name]
+    tool_list = await answer_in_time(server, server.list_tools(credential))
     # Kept before the approval lookups below, so the time they take does not add to
     # the list's lifetime.
     parts.tool_lists.put(server_name, caller, tool_list, parts.clock.now())

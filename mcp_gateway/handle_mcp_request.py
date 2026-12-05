@@ -32,6 +32,7 @@ from mcp_gateway.gateway_types import (
     ToolName,
 )
 from mcp_gateway.read_mcp_request import PROTOCOL_VERSION, McpRequest, read_mcp_request
+from mcp_gateway.server_time_limit import answer_in_time
 from mcp_gateway.swap_points import GatewayParts
 
 logger = logging.getLogger(__name__)
@@ -188,12 +189,17 @@ async def _call_tool(
         raise CallNotRecordedError(
             "The call could not be recorded, so it was not sent."
         ) from None
-    # Sent once, with no retry: a tool call may already have changed something.
-    return await parts.tool_servers[tool.server_name].call_tool(
-        tool.tool_name,
-        {**params, "name": tool.tool_name},
-        _param_headers(headers),
-        credential,
+    # Sent once, with no retry: a tool call may already have changed something. That
+    # holds for a call that ran out of time too.
+    server = parts.tool_servers[tool.server_name]
+    return await answer_in_time(
+        server,
+        server.call_tool(
+            tool.tool_name,
+            {**params, "name": tool.tool_name},
+            _param_headers(headers),
+            credential,
+        ),
     )
 
 

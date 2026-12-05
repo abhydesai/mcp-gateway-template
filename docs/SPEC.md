@@ -39,8 +39,8 @@ Built:
   gateway cannot use.
 - Reading an MCP request, in `mcp_gateway/read_mcp_request.py`: the JSON-RPC body, the
   protocol version and the headers checked against the body.
-- The swap points, in `mcp_gateway/swap_points.py`, as protocols. None has its built
-  implementation yet.
+- The swap points, in `mcp_gateway/swap_points.py`, as protocols. Only `RateLimiter`
+  has its built implementation so far.
 - The request handler, in `mcp_gateway/handle_mcp_request.py`: the key, the request
   check, the rate limit, the method choice, the `server/discover` answer and the last
   record. It runs in the tests on made-up parts.
@@ -53,10 +53,13 @@ Built:
   a server, in `mcp_gateway/approved_tool_lists.py`.
 - `tools/list` in the request handler: the caller's granted and approved tools from
   every server it has a grant on, as one page.
+- The rate limiter, in `mcp_gateway/token_bucket_rate_limiter.py`: a token bucket per
+  caller, in memory.
+- The time limit per server, in `mcp_gateway/server_time_limit.py`, on each call and
+  on each read of a server's tool list.
 
-Not built yet: everything else on this page. A server that does not answer is waited
-for, because the time limit per server is not built. There is no HTTP endpoint and no
-server to start. `docs/work/build-the-gateway.md` lists the build steps.
+Not built yet: everything else on this page. There is no HTTP endpoint and no server
+to start. `docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works
 

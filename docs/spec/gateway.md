@@ -241,6 +241,8 @@ class ApprovedTools(Protocol):
 
 
 class ToolServer(Protocol):
+    @property
+    def timeout_seconds(self) -> float: ...  # the server's time limit
     async def list_tools(self, credential: str | None) -> ToolList: ...
     async def call_tool(
         self,
@@ -366,6 +368,12 @@ checked. `read_mcp_request` is also what the example servers read a request with
   input. A server that answers with a stream is read to its final response, and the
   notices before it are dropped. The result is returned unread, except for `isError`
   and `resultType`, which set the record's outcome.
+- The time limit. The request handler holds each read of a server's tool list and
+  each call to the server's `timeout_seconds`, which every `ToolServer` gives. The
+  list read of a call's approval check and the call each get the full limit. A call
+  that runs out of time gets 504 with the outcome `server_timeout`, after its
+  `allowed` record. A call whose list read runs out of time gets the same answer, is
+  not sent and has no `allowed` record.
 - Server failures. A timeout, a connection failure, a status of 401, 403, 429 or 5xx, or
   a reply the client cannot read is a failed server. A call is sent once: it is not
   retried, because a tool call may already have changed something. A JSON-RPC error from
