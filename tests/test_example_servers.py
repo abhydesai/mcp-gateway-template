@@ -186,6 +186,28 @@ async def test_an_example_server_answers_401_to_a_credential_it_does_not_know() 
             )
 
         assert answer.status_code == 401
+        assert answer.headers["WWW-Authenticate"] == "Bearer"
+
+
+async def test_an_example_server_names_the_versions_when_the_version_is_wrong() -> None:
+    headers, raw_body = mcp_request("tools/list")
+    transport = httpx.ASGITransport(app=create_glossary_app(ENVIRONMENT))
+    async with httpx.AsyncClient(transport=transport, base_url="http://s") as client:
+        answer = await client.post(
+            "/mcp",
+            content=raw_body.replace(b"2026-07-28", b"2025-01-01"),
+            headers=headers
+            | {
+                "MCP-Protocol-Version": "2025-01-01",
+                "Authorization": f"Bearer {ENVIRONMENT['GLOSSARY_READ_TOKEN']}",
+            },
+        )
+
+    assert answer.status_code == 400
+    assert answer.json()["error"]["data"] == {
+        "supported": ["2026-07-28"],
+        "requested": "2025-01-01",
+    }
 
 
 async def test_the_examples_approved_tools_file_is_what_the_approval_command_writes(
