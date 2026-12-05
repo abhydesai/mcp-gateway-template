@@ -3,3 +3,17 @@ briefs/
 
 # The findings file of ai-code-review.
 ai-code-review-findings.json
+
+# Only the shared settings file under .claude/ is tracked.
+.claude/*
+!.claude/settings.json
+
+# The gateway keys and the server credentials. `.env.example` lists the names.
+.env
+
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
