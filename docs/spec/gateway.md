@@ -27,7 +27,8 @@ plain ASCII. A body that holds several requests, or a request with no `id`, is r
 The answers:
 
 - `server/discover`: `supportedVersions` holds `2026-07-28`, and `capabilities` holds
-  `tools` only. No server is reached.
+  `tools` only. `cacheScope` is `public` and `ttlMs` is one hour, because the answer is
+  the same for every caller. No server is reached.
 - `tools/list`: every tool of the caller that is granted and approved, in one page. Each
   tool is as the server gave it, with its name changed to `<server>__<tool>`.
   `cacheScope` is `private` and `ttlMs` is 0, because the list depends on the caller.
@@ -195,6 +196,7 @@ Outcome = Literal[
     "not_approved",  # a new or changed definition
     "server_failed",
     "server_timeout",
+    "gateway_failed",  # an error the gateway did not expect
 ]
 
 
@@ -361,7 +363,8 @@ checked. `read_mcp_request` is also what the example servers read a request with
   how it ended. If that record cannot be written, the failure is logged and the caller
   still gets the response, because the call is already on record. The two records of one
   call share a `request_id`. A request with a missing or unknown key writes none. A
-  record never holds arguments, a result, a key or a credential.
+  request that ends in an error the gateway did not expect is recorded as
+  `gateway_failed`. A record never holds arguments, a result, a key or a credential.
 
 ## Errors
 

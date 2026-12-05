@@ -17,6 +17,7 @@ Outcome = Literal[
     "not_approved",  # a new or changed definition
     "server_failed",
     "server_timeout",
+    "gateway_failed",  # an error the gateway did not expect
 ]
 
 

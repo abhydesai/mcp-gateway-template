@@ -39,9 +39,15 @@ Built:
   gateway cannot use.
 - Reading an MCP request, in `mcp_gateway/read_mcp_request.py`: the JSON-RPC body, the
   protocol version and the headers checked against the body.
+- The swap points, in `mcp_gateway/swap_points.py`, as protocols. None has its built
+  implementation yet.
+- The request handler, in `mcp_gateway/handle_mcp_request.py`: the key, the request
+  check, the rate limit, the method choice, the `server/discover` answer and the last
+  record. It runs in the tests on made-up parts.
 
-Not built yet: everything else on this page. The gateway does not answer a request, and
-there is no server to start. `docs/work/build-the-gateway.md` lists the build steps.
+Not built yet: everything else on this page. In the handler `tools/list` and
+`tools/call` raise `NotImplementedError`. There is no HTTP endpoint and no server to
+start. `docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works
 
