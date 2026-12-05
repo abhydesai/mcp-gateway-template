@@ -30,6 +30,15 @@ the same day adds a number, as in `2026-12-04.1`.
 - The HTTP app is built on Starlette: `POST /mcp`, `GET /healthz` and one JSON-RPC
   error body for every refused or failed request. An error the gateway did not expect
   gets 500. The app is built from parts handed to it, and nothing starts it yet.
+- A request that sends its `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header
+  more than once is refused with 400. `POST /mcp/` gets the 404 of a path the gateway
+  does not serve, and no redirect.
+- The server client is built on `httpx`. It reads a plain reply and a streamed one
+  and follows the pages of a tool list. A JSON-RPC error a server answers a call with
+  reaches the caller as 400 with the server's code and the gateway's own message.
+  `httpx` is now a dependency of the package.
+- The log lines for a failed list read and for an error the gateway did not expect
+  no longer hold the error's own text.
 - `ai-code-review` runs on each pull request into `main` from a branch of the repo, from
   `.github/workflows/review-pull-requests.yaml`. It needs `OPENROUTER_API_KEY` and
   `ANTHROPIC_API_KEY` in the repo's Actions secrets.

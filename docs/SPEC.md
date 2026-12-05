@@ -39,8 +39,8 @@ Built:
   gateway cannot use.
 - Reading an MCP request, in `mcp_gateway/read_mcp_request.py`: the JSON-RPC body, the
   protocol version and the headers checked against the body.
-- The swap points, in `mcp_gateway/swap_points.py`, as protocols. Only `RateLimiter`
-  has its built implementation so far.
+- The swap points, in `mcp_gateway/swap_points.py`, as protocols. `RateLimiter` and
+  `ToolServer` have their built implementations so far.
 - The request handler, in `mcp_gateway/handle_mcp_request.py`: the key, the request
   check, the rate limit, the method choice, the `server/discover` answer and the last
   record. It runs in the tests on made-up parts.
@@ -60,10 +60,14 @@ Built:
 - The HTTP app, in `mcp_gateway/create_app.py`: `POST /mcp`, `GET /healthz` and the
   error bodies. It is built from parts that are handed to it, and runs in the tests on
   made-up parts.
+- The server client, in `mcp_gateway/http_tool_server.py`: the built `ToolServer`, on
+  `httpx`. It sends a list read and a call as one POST each, reads a plain reply and
+  a streamed one, follows the pages of a list and raises an error for each server
+  failure. It runs in the tests on a made-up transport.
 
-Not built yet: everything else on this page. The client that reaches a server, the
-built implementations of the other swap points and the wiring from a settings file do
-not exist, so there is no server to start. `docs/work/build-the-gateway.md` lists the
+Not built yet: everything else on this page. The built implementations of the other
+swap points and the wiring from a settings file do not exist, so there is no server
+to start. `docs/work/build-the-gateway.md` lists the
 build steps.
 
 ## How it works

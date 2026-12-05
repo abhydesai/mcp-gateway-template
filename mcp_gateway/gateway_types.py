@@ -18,6 +18,7 @@ Outcome = Literal[
     "not_recorded",  # the `allowed` record could not be written, so the call was not sent
     "server_failed",
     "server_timeout",
+    "server_error",  # the server answered the call with a JSON-RPC error
     "cancelled",  # the request was cancelled before it ended
     "gateway_failed",  # an error the gateway did not expect
 ]

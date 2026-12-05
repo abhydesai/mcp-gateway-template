@@ -75,7 +75,8 @@ class ToolServer(Protocol):
         """Send one call to the server and return its result as it came.
 
         `params` holds the tool's own name. `param_headers` are the caller's
-        `Mcp-Param-` headers, sent on unchanged.
+        `Mcp-Param-` headers, sent on unchanged. A JSON-RPC error the server answers
+        the call with is raised as `ServerAnsweredWithErrorError`, with its code.
         """
         ...
 

@@ -32,8 +32,8 @@ version 2026-12-04.5.
 - Update `CHANGELOG.md` when the change is one a user of the project would notice.
 - Close the work's file in `docs/work/`: move what lasts into `docs/SPEC.md` and
   `docs/DECISIONS.md`, then delete it.
-- A change reaches `main` through a pull request, one per stage of the build, which
-  the user merges.
+- A change reaches `main` through a pull request, one per build step, which the
+  user merges.
 
 ## Commits and pushes
 

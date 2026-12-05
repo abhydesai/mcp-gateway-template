@@ -20,6 +20,10 @@ JSON object. `GET` and `DELETE` on `/mcp` get 405.
 | `params._meta` | Holds `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` |
 | `params.name` | On `tools/call`, a tool name as the gateway lists it |
 
+An `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header that is sent more than
+once is read as its values joined with a comma, as HTTP reads it. The joined text
+differs from the body, so the request is refused.
+
 The specification lets a client send a name that is not plain ASCII in `Mcp-Name` in a
 base64 form. The gateway does not read that form, because every tool name it serves is
 plain ASCII. A body that holds several requests, or a request with no `id`, is refused.
@@ -197,6 +201,7 @@ Outcome = Literal[
     "not_recorded",  # the `allowed` record could not be written, so the call was not sent
     "server_failed",
     "server_timeout",
+    "server_error",  # the server answered the call with a JSON-RPC error
     "cancelled",  # the request was cancelled before it ended
     "gateway_failed",  # an error the gateway did not expect
 ]
@@ -351,7 +356,10 @@ checked. `read_mcp_request` is also what the example servers read a request with
   each page followed to the end, and kept in memory for the lifetime the server gives,
   up to 60 seconds, counted from when the server returned it. A list the server marks
   as the same for every caller is kept once for the server. Any other list is kept for
-  that caller only. A failed fetch is not kept. Two requests that miss the cache at
+  that caller only. A list of several pages lives as long as its page with the
+  shortest lifetime, and is the same for every caller only when every page says so.
+  A list with no lifetime or no scope is not kept and is for that caller only. A
+  failed fetch is not kept. Two requests that miss the cache at
   the same moment both fetch, and the later list replaces the earlier, also when only
   one of the two is the same for every caller, or the later one has no lifetime. A
   list that is the same for every caller replaces the list kept for each caller of
@@ -380,9 +388,13 @@ checked. `read_mcp_request` is also what the example servers read a request with
   not sent and has no `allowed` record.
 - Server failures. A timeout, a connection failure, a status of 401, 403, 429 or 5xx, or
   a reply the client cannot read is a failed server. A call is sent once: it is not
-  retried, because a tool call may already have changed something. A JSON-RPC error from
-  the server is passed back to the caller with the server's code and the gateway's own
-  message.
+  retried, because a tool call may already have changed something. A redirect is not
+  followed, so a credential goes to the server's URL in the settings and nowhere else.
+  A stream that ends before its response is a failed server too. A JSON-RPC error the
+  server answers a call with is passed back to the caller with the server's code and
+  the gateway's own message, with the outcome `server_error`. A JSON-RPC error for a
+  read of the tool list is a failed server, because the caller did not send that
+  request.
 - Rate limit. A caller's bucket starts full at `burst` and gains `per_second` requests
   for each second on the clock, up to `burst`. Every request with a known key that
   passes the request check takes one, also one that is then refused, such as a request
@@ -422,6 +434,7 @@ a stack trace.
 | The allowed record could not be written | 503 | -32603 |
 | The server timed out | 504 | -32603 |
 | The server failed in any other way | 502 | -32603 |
+| The server answered the call with a JSON-RPC error | 400 | The server's code |
 | A path the gateway does not serve | 404 | -32601 |
 | A method the path does not take | 405 | -32601 |
 | An error the gateway did not expect | 500 | -32603 |
@@ -430,8 +443,13 @@ The `id` is the request's own when the gateway has read it, and `null` otherwise
 refused key, a body with no `id` the gateway can read, a path or a method the gateway
 does not serve, and an error the gateway did not expect. A 401 carries `WWW-Authenticate:
 Bearer`, and a 405 carries `Allow` with the methods the path takes. For a failed server
-the message is the gateway's own fixed text, whatever the server client put in its
-error.
+the message is the gateway's own fixed text and the error holds no `data`, whatever
+the server client put in its error. For a server's JSON-RPC error the message is the
+gateway's own too, and the server's message and `data` are not sent. A log line for
+a failed list read or for an error the gateway did not expect holds the error's
+class and the lines of code it passed through, and not the error's own text. A path
+with a slash added, such as `/mcp/`, is a path the gateway does not serve, and the
+caller is not redirected.
 
 The error for an unsupported version also holds `data`, with the versions the gateway
 supports and the one the caller asked for, as the specification gives it:
@@ -443,7 +461,8 @@ and an unknown method. It gives the code and no status for a body that is not va
 JSON, a body that is not a request and an unknown tool, and 400 is the gateway's choice
 for them. It gives 401 for a missing or wrong token and no JSON-RPC body, so that code
 is the gateway's choice, and so are the status and the code of the rate limit, the
-record, the server failures, a path or a method the gateway does not serve, and an
+record, the server failures, the status of a server's JSON-RPC error, a path or a
+method the gateway does not serve, and an
 error the gateway did not expect.
 
 ## The example servers

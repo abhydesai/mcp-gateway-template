@@ -257,3 +257,19 @@ built.
 - Rejected or not built: one limit shared by both, under which a caller never waits
   longer than `timeout_seconds`. Now a call whose list is not kept can wait up to
   twice the limit.
+
+### 2026-12-05: from build step 9, each build step is reviewed and merged on its own
+
+- Why: one build step of stage 3 is as large as a whole earlier stage, and each
+  review reads a small change. This replaces "each stage of the build is reviewed
+  and merged on its own" of 2026-12-04 for the steps that are left.
+- Rejected or not built: one pull request for steps 9 and 10 together.
+
+### 2026-12-05: a server's JSON-RPC error on a call reaches the caller with status 400
+
+- Why: the errors a server most often returns on a call, such as invalid params, are
+  the caller's to correct, and the MCP specification gives them 400. The caller gets
+  the server's code and the gateway's own message, and the request is recorded with
+  the outcome `server_error`.
+- Rejected or not built: 502, the status of a failed server, which a caller's code
+  may send again.

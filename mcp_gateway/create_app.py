@@ -4,10 +4,12 @@ import logging
 from collections.abc import Mapping
 
 from starlette.applications import Starlette
+from starlette.datastructures import Headers
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from mcp_gateway.error_without_its_text import without_its_text
 from mcp_gateway.gateway_errors import (
     GatewayError,
     InvalidGatewayKeyError,
@@ -31,6 +33,9 @@ MESSAGE_OF_A_SERVER_ERROR: dict[type[GatewayError], str] = {
     ServerFailedError: "The server failed.",
 }
 
+# The headers the request check compares with the body.
+HEADERS_CHECKED_AGAINST_THE_BODY = ("mcp-protocol-version", "mcp-method", "mcp-name")
+
 
 def create_app(parts: GatewayParts) -> Starlette:
     """Build the app that serves the gateway's two endpoints over the given parts."""
@@ -43,19 +48,19 @@ def create_app(parts: GatewayParts) -> Starlette:
             response = await handle_mcp_request(
                 parts,
                 _bearer_key(request.headers.getlist("Authorization")),
-                # A header sent twice is read as its last value. The gateway routes on
-                # the body, and the headers only have to agree with it.
-                request.headers,
+                _headers_for_the_request_check(request.headers),
                 raw_body,
             )
         except GatewayError as error:
             return _error_response(error)
-        except Exception:
+        except Exception as error:
             # An error that is not one of the gateway's own gets a fixed message, so
-            # nothing the error carries reaches the caller. The handler has already
-            # written the request's last record.
-            logger.exception(
-                "An MCP request ended in an error the gateway did not expect."
+            # nothing the error carries reaches the caller, and the log line leaves
+            # that text out too. The handler has already written the request's last
+            # record.
+            logger.error(
+                "An MCP request ended in an error the gateway did not expect.",
+                exc_info=without_its_text(error),
             )
             return _error_body(500, INTERNAL_ERROR, "The gateway failed.")
         return JSONResponse(response)
@@ -77,13 +82,31 @@ def create_app(parts: GatewayParts) -> Starlette:
             headers=getattr(error, "headers", None),
         )
 
-    return Starlette(
+    app = Starlette(
         routes=[
             Route("/mcp", mcp, methods=["POST"]),
             Route("/healthz", healthz, methods=["GET"]),
         ],
         exception_handlers={404: not_found, 405: method_not_allowed},
     )
+    # `/mcp/` is a path the gateway does not serve. Starlette would answer it with a
+    # redirect to `/mcp`, and the errors table gives it the 404 above.
+    app.router.redirect_slashes = False
+    return app
+
+
+def _headers_for_the_request_check(headers: Headers) -> dict[str, str]:
+    """Return each header once, by its lower-case name."""
+    # Any other header sent twice is read as its last value.
+    read = dict(headers.items())
+    for name in HEADERS_CHECKED_AGAINST_THE_BODY:
+        values = headers.getlist(name)
+        if len(values) > 1:
+            # Joined with a comma, as HTTP reads a header that is sent twice. The
+            # joined text differs from the body, so the request check refuses it and
+            # a value that agrees cannot hide one that does not.
+            read[name] = ", ".join(values)
+    return read
 
 
 def _bearer_key(authorization_headers: list[str]) -> str | None:
@@ -97,7 +120,12 @@ def _bearer_key(authorization_headers: list[str]) -> str | None:
 
 
 def _error_response(error: GatewayError) -> JSONResponse:
-    message = MESSAGE_OF_A_SERVER_ERROR.get(type(error), error.message)
+    message, data = error.message, error.data
+    for kind_of_server_error, fixed_message in MESSAGE_OF_A_SERVER_ERROR.items():
+        # A subclass that a server client raises gets the fixed message too, and
+        # nothing the client put in its error is sent.
+        if isinstance(error, kind_of_server_error):
+            message, data = fixed_message, None
     # HTTP asks a 401 to name the form of key the endpoint takes.
     is_a_refused_key = isinstance(error, InvalidGatewayKeyError)
     return _error_body(
@@ -105,7 +133,7 @@ def _error_response(error: GatewayError) -> JSONResponse:
         error.code,
         message,
         request_id=error.request_id,
-        data=error.data,
+        data=data,
         headers={"WWW-Authenticate": "Bearer"} if is_a_refused_key else None,
     )
 
