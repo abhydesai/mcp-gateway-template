@@ -33,7 +33,10 @@ class ToolServerThatMayNotAnswer(MadeUpToolServer):
         if not self.answers_a_list:
             self.listed_with.append(credential)
             await asyncio.Event().wait()
-        await asyncio.sleep(self.waits_before_a_list)
+        # With no wait there is no yield either: under a limit of a millisecond, a
+        # slow machine could run out of time at the yield.
+        if self.waits_before_a_list:
+            await asyncio.sleep(self.waits_before_a_list)
         return await super().list_tools(credential)
 
     async def call_tool(
@@ -48,13 +51,30 @@ class ToolServerThatMayNotAnswer(MadeUpToolServer):
                 CallTheServerGot(tool_name, params, param_headers, credential)
             )
             await asyncio.Event().wait()
-        await asyncio.sleep(self.waits_before_a_call)
+        if self.waits_before_a_call:
+            await asyncio.sleep(self.waits_before_a_call)
         return await super().call_tool(tool_name, params, param_headers, credential)
 
 
+THE_TESTS_OWN_LIMIT = 5.0  # seconds, longer than every server limit a test waits out
+
+
+async def answer_within_the_tests_own_limit(
+    gateway: MadeUpGateway, headers: Mapping[str, str], raw_body: bytes
+) -> Mapping[str, object]:
+    """Answer one request of the agent for alice, or fail if the handler hangs."""
+    # A handler that lost its time limit would wait on a made-up server for ever.
+    # This limit ends the test with a TimeoutError, which is not the gateway's
+    # ServerTimeoutError, so the test fails and the run goes on.
+    async with asyncio.timeout(THE_TESTS_OWN_LIMIT):
+        return await handle_mcp_request(
+            gateway.parts, KEY_OF_AGENT_FOR_ALICE, headers, raw_body
+        )
+
+
 async def names_listed(gateway: MadeUpGateway) -> list[str]:
-    response = await handle_mcp_request(
-        gateway.parts, KEY_OF_AGENT_FOR_ALICE, *mcp_request("tools/list")
+    response = await answer_within_the_tests_own_limit(
+        gateway, *mcp_request("tools/list")
     )
     result = response["result"]
     assert isinstance(result, Mapping)
@@ -68,9 +88,8 @@ async def test_a_call_its_server_does_not_answer_in_time_gets_504_and_two_record
     gateway = MadeUpGateway(notes=notes)
 
     with pytest.raises(ServerTimeoutError) as timed_out:
-        await handle_mcp_request(
-            gateway.parts,
-            KEY_OF_AGENT_FOR_ALICE,
+        await answer_within_the_tests_own_limit(
+            gateway,
             *mcp_request("tools/call", request_id=7, name="notes__get_note"),
         )
 
@@ -94,9 +113,9 @@ async def test_a_call_whose_list_read_is_not_answered_in_time_is_not_sent() -> N
     a_call = mcp_request("tools/call", name="notes__get_note")
 
     with pytest.raises(ServerTimeoutError) as timed_out:
-        await handle_mcp_request(gateway.parts, KEY_OF_AGENT_FOR_ALICE, *a_call)
+        await answer_within_the_tests_own_limit(gateway, *a_call)
     with pytest.raises(ServerTimeoutError):
-        await handle_mcp_request(gateway.parts, KEY_OF_AGENT_FOR_ALICE, *a_call)
+        await answer_within_the_tests_own_limit(gateway, *a_call)
 
     assert timed_out.value.status == 504
     assert notes.calls == []
@@ -150,9 +169,8 @@ async def test_a_call_and_the_list_read_of_its_approval_check_each_get_the_limit
     )
     gateway = MadeUpGateway(notes=notes)
 
-    response = await handle_mcp_request(
-        gateway.parts,
-        KEY_OF_AGENT_FOR_ALICE,
+    response = await answer_within_the_tests_own_limit(
+        gateway,
         *mcp_request("tools/call", name="notes__get_note"),
     )
 
@@ -181,9 +199,8 @@ async def test_an_error_a_server_raises_after_its_time_limit_counts_as_the_timeo
     gateway = MadeUpGateway(notes=ToolServerWhoseCleanupFails(timeout_seconds=0.001))
 
     with pytest.raises(ServerTimeoutError):
-        await handle_mcp_request(
-            gateway.parts,
-            KEY_OF_AGENT_FOR_ALICE,
+        await answer_within_the_tests_own_limit(
+            gateway,
             *mcp_request("tools/call", name="notes__get_note"),
         )
 
@@ -194,9 +211,8 @@ async def test_a_timeout_error_a_server_raises_itself_is_not_the_time_limit() ->
     gateway = MadeUpGateway(notes=MadeUpToolServer(fails_with=TimeoutError()))
 
     with pytest.raises(TimeoutError) as raised:
-        await handle_mcp_request(
-            gateway.parts,
-            KEY_OF_AGENT_FOR_ALICE,
+        await answer_within_the_tests_own_limit(
+            gateway,
             *mcp_request("tools/call", name="notes__get_note"),
         )
 
