@@ -57,9 +57,14 @@ Built:
   caller, in memory.
 - The time limit per server, in `mcp_gateway/server_time_limit.py`, on each call and
   on each read of a server's tool list.
+- The HTTP app, in `mcp_gateway/create_app.py`: `POST /mcp`, `GET /healthz` and the
+  error bodies. It is built from parts that are handed to it, and runs in the tests on
+  made-up parts.
 
-Not built yet: everything else on this page. There is no HTTP endpoint and no server
-to start. `docs/work/build-the-gateway.md` lists the build steps.
+Not built yet: everything else on this page. The client that reaches a server, the
+built implementations of the other swap points and the wiring from a settings file do
+not exist, so there is no server to start. `docs/work/build-the-gateway.md` lists the
+build steps.
 
 ## How it works
 

@@ -273,6 +273,11 @@ async def _write_last_record(
     # Left out on purpose: a `CallRecorder` that does not keep to its protocol. One
     # that never returns holds its request, and one that raises `CancelledError`
     # itself ends the request as cancelled.
+    #
+    # Also left out: a request cancelled again on each pass of the event loop, as an
+    # anyio cancel scope does (Starlette's `BaseHTTPMiddleware` runs a request in
+    # one). The loop below then turns once a pass until the record is written. The
+    # app has no such middleware.
     write = asyncio.create_task(_write_or_log(parts, so_far, outcome))
     cancelled = False
     while not write.done():

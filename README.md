@@ -18,8 +18,10 @@ The design is written and the build has started. The types, the errors, the load
 of the settings file and the approved tools file, and the function that reads and checks
 an MCP request are built. So is the request handler, which answers `server/discover`,
 lists a caller's granted and approved tools, sends a granted and approved tool call to
-its server within the server's time limit and writes the records, and so far runs
-only in the tests. The rate limiter is built too. There is no server to start.
+its server within the server's time limit and writes the records. The rate limiter
+is built too, and so is the HTTP app with `POST /mcp` and `GET /healthz`. All of it so
+far runs only in the tests: the client that reaches a server and the wiring from a
+settings file are not built, so there is no server to start.
 `docs/SPEC.md` describes how the gateway will work, and
 `docs/work/build-the-gateway.md` lists the build steps.
 

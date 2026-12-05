@@ -41,7 +41,7 @@ Stage 2:
 
 Stage 3:
 
-- [ ] 8. The HTTP endpoint on Starlette: the headers, the error bodies and
+- [x] 8. The HTTP endpoint on Starlette: the headers, the error bodies and
       `GET /healthz`. Proof: rules 22 and 26, and each row of the errors table, through
       the app in process.
 - [ ] 9. The server client on `httpx`. Proof, with `httpx.MockTransport`: the request it
@@ -84,7 +84,7 @@ Checked against the published specification on 2026-12-04, for the steps that us
 
 ## Notes for the next session
 
-Steps 1 to 6 are merged. Step 7 is built on the branch `build-step-7`. Step 8 comes
+Steps 1 to 7 are merged. Step 8 is built on the branch `build-step-8`. Step 9 comes
 next.
 
 - `GatewayParts` holds every part the handler uses: the caller directory, the access
@@ -93,10 +93,19 @@ next.
 - `answer_in_time` in `mcp_gateway/server_time_limit.py` holds one wait on a server
   to the `timeout_seconds` its `ToolServer` gives. The server client of step 9 takes
   its `timeout_seconds` from the server's entry in the settings.
+- `create_app` in `mcp_gateway/create_app.py` takes `GatewayParts`. The wiring of
+  step 10 builds the parts from a settings file and adds Uvicorn, which is not a
+  dependency yet. `httpx` is a test dependency, and step 9 makes it one of the package.
+- The app replaces the message of `ServerFailedError` and `ServerTimeoutError` with a
+  fixed text. Step 9 passes a server's JSON-RPC error on with the server's code, which
+  needs a way through the app.
 - A request cancelled while its last record is written waits for the write, in
-  `_write_last_record`. Step 8 checks this under the endpoint: if Starlette cancels a
-  request again on each pass of the loop, the wait would keep the loop busy until the
-  recorder returns. Letting the write finish in the background avoids that.
+  `_write_last_record`. Step 8 checked this under the endpoint. On the app as built,
+  a cancelled request waits idle and ends when the record is written. Under
+  Starlette's `BaseHTTPMiddleware`, or any other anyio cancel scope, the request is
+  cancelled again on each pass of the loop, so the wait keeps the loop busy until the
+  recorder returns. The record is still written and the request still ends. The app
+  has no such middleware, and the comment at `_write_last_record` says so.
 - `TokenBucketRateLimiter` takes `burst`, `per_second` and the clock. The wiring of
   step 10 builds it from the `rate_limit` section of the settings.
 - A made-up tool server in `tests/made_up_parts.py` that a test gives no tools lists
@@ -110,7 +119,5 @@ next.
   the name is split before the rate limit.
 - The handler returns the whole JSON-RPC response, with `jsonrpc`, `id` and `result`.
 - The `server/discover` result holds no `io.modelcontextprotocol/serverInfo`, which the
-  specification says a server should send. Step 8 or 10 can add it once the gateway's
+  specification says a server should send. Step 10 can add it once the gateway's
   version can be read at run time.
-- The errors table has no row for an error the gateway did not expect. Step 8 gives it
-  a status.
