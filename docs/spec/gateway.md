@@ -330,20 +330,27 @@ checked. `read_mcp_request` is also what the example servers read a request with
   the definition the server lists now is equal to it, compared as JSON values, so the
   order of an object's keys does not count. A tool that is missing from the file, or
   differs in any field, is left out of the list, and a call to it gets the answer an
-  unknown tool gets, with the outcome `not_approved`. Each time a server's list is
-  fetched, the gateway logs every tool it withholds, with the server, the tool and
-  whether it is new or changed. A grant and an approval are both needed.
+  unknown tool gets, with the outcome `not_approved`. A call to a granted tool that
+  the server does not list gets the same answer with the outcome `unknown_tool`, and
+  its record names the server and the tool. When the server's list cannot be read for
+  a call, the call is not sent and the caller gets the server's failure. Each time a
+  server's list is fetched, the gateway logs every tool it withholds, with the server,
+  the tool and whether it is new or changed. A grant and an approval are both needed.
 - Credentials. The gateway sends a server the credential of the caller's grant on that
   server, as `Authorization: Bearer <credential>`. The caller's gateway key is never
   sent to a server, and a credential is never sent to a caller. Two callers with
   different credentials on one server see that server's data differently, by the
   server's own rules. A caller with no grant on a server has no credential for it, and
-  the gateway does not fall back to another caller's.
+  the gateway does not fall back to another caller's. A call looks its credential up
+  once, and uses it for the list read of the approval check and for the call.
 - The tool list cache. A server's tool list is fetched with the caller's credential,
   each page followed to the end, and kept in memory for the lifetime the server gives,
-  up to 60 seconds. A list the server marks as the same for every caller is kept once
-  for the server. Any other list is kept for that caller only. A failed fetch is not
-  kept. The cache is per copy of the gateway.
+  up to 60 seconds, counted from when the server returned it. A list the server marks
+  as the same for every caller is kept once for the server. Any other list is kept for
+  that caller only. A failed fetch is not kept. Two requests that miss the cache at
+  the same moment both fetch, and the later list replaces the earlier. The cache is
+  per copy of the gateway. The approval check of a call reads the
+  same copy, so a change on a server is seen within 60 seconds.
 - The tool list. The servers a caller has grants on are read at the same time, each
   within the server's time limit. A server that fails or times out is left out and the
   failure is logged, so one broken server does not empty the list. A server the caller
@@ -368,8 +375,8 @@ checked. `read_mcp_request` is also what the example servers read a request with
   passes the request check takes one, also one that is then refused, such as a request
   for a method the gateway does not answer. A request the check refuses takes none.
 - Records. A call that passes the checks writes a record with the outcome `allowed`
-  before the server is reached. If that record cannot be written, the caller gets an
-  error and the server is not reached, so no tool call happens without a trace. Every
+  before the call is sent. If that record cannot be written, the caller gets an error
+  and the call is not sent, so no tool call happens without a trace. Every
   request to `POST /mcp` with a known key then ends in exactly one more record that says
   how it ended. For a call whose `allowed` record could not be written, it says
   `not_recorded`. If the last record cannot be written, the failure is logged and the
@@ -453,7 +460,9 @@ apps called in process, and no network.
 8. A tool that is missing from the approved tools file, or whose definition differs from
    it in any field, is not listed and cannot be called. Its call gets the response of a
    tool that does not exist, and its record's outcome is `not_approved`. The other tools
-   of the server are still served.
+   of the server are still served. A call to a granted tool the server does not list
+   gets the same response, with the outcome `unknown_tool`. When the server's list
+   cannot be read, the call is not sent and gets the server's failure.
 9. A granted, approved call reaches the one server its name gives, with the tool's own
    name and the caller's other `params` unchanged.
 10. Each server request carries the credential of that caller's grant on that server. No
@@ -462,8 +471,8 @@ apps called in process, and no network.
     settings.
 12. No record holds arguments or a result.
 13. Every gateway tool name splits back into the server and the tool it was made from.
-14. When the `allowed` record cannot be written, the caller gets 503 and the server is
-    not reached. The outcome of the request's last record is `not_recorded`.
+14. When the `allowed` record cannot be written, the caller gets 503 and the call is
+    not sent. The outcome of the request's last record is `not_recorded`.
 15. When the last record of a request cannot be written, the caller still gets the
     response.
 16. A result with `isError` set is returned as it came, with the outcome `tool_error`. A

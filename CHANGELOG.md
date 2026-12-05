@@ -20,6 +20,9 @@ the same day adds a number, as in `2026-12-04.1`.
   the credential of the caller's grant. The approval check is not built yet, so a
   granted call is sent without it.
 - A request that is cancelled writes a last record with the outcome `cancelled`.
+- `tools/list` is built in the request handler, with the tool list cache. A tool is
+  listed, and a call to it is sent, only when its definition on the server equals the
+  approved one.
 - `ai-code-review` runs on each pull request into `main` from a branch of the repo, from
   `.github/workflows/review-pull-requests.yaml`. It needs `OPENROUTER_API_KEY` and
   `ANTHROPIC_API_KEY` in the repo's Actions secrets.

@@ -13,6 +13,7 @@ from mcp_gateway.gateway_types import (
     ToolList,
     ToolName,
 )
+from mcp_gateway.tool_list_cache import ToolListCache
 
 
 class CallerDirectory(Protocol):
@@ -87,16 +88,14 @@ class Clock(Protocol):
 
 @dataclass(frozen=True)
 class GatewayParts:
-    """One implementation of each swap point the request handler uses.
-
-    It holds the parts of the methods built so far. `ApprovedTools` and the tool list
-    cache are added with `tools/list`.
-    """
+    """One implementation of each swap point the request handler uses."""
 
     callers: CallerDirectory
     access: AccessPolicy
     credentials: ServerCredentials
+    approved: ApprovedTools
     tool_servers: Mapping[str, ToolServer]  # by server name
+    tool_lists: ToolListCache
     rate_limiter: RateLimiter
     recorder: CallRecorder
     clock: Clock

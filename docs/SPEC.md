@@ -46,13 +46,17 @@ Built:
   record. It runs in the tests on made-up parts.
 - Tool names, in `mcp_gateway/gateway_tool_names.py`: making a gateway name and
   splitting one into its server and its tool.
-- `tools/call` in the request handler: the name, the access check, the credential, the
-  `allowed` record, the one call to the server and the result returned as it came.
+- `tools/call` in the request handler: the name, the access check, the approval
+  check, the credential, the `allowed` record, the one call to the server and the
+  result returned as it came.
+- The tool list cache, in `mcp_gateway/tool_list_cache.py`, and the approved tools of
+  a server, in `mcp_gateway/approved_tool_lists.py`.
+- `tools/list` in the request handler: the caller's granted and approved tools from
+  every server it has a grant on, as one page.
 
-Not built yet: everything else on this page. A granted call is sent without the
-approval check, which is built with `tools/list`. In the handler `tools/list` raises
-`NotImplementedError`. There is no HTTP endpoint and no server to start.
-`docs/work/build-the-gateway.md` lists the build steps.
+Not built yet: everything else on this page. A server that does not answer is waited
+for, because the time limit per server is not built. There is no HTTP endpoint and no
+server to start. `docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works
 
@@ -99,7 +103,7 @@ A `tools/call` takes these steps inside step 4:
 3. Approval. The tool's definition on the server is compared with the approved copy. A
    tool that is new or changed is refused with the same answer.
 4. A record that the call was allowed is written. If it cannot be written, the call is
-   refused and the server is not reached.
+   refused and is not sent.
 5. The call is sent to the server once, with the credential the grant names, within the
    server's time limit.
 6. The result is returned as it came. This includes a tool's own failure, and a result

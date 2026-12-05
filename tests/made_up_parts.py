@@ -9,11 +9,13 @@ from mcp_gateway.gateway_types import (
     Caller,
     CallRecord,
     Grant,
+    Tool,
     ToolCallResult,
     ToolList,
     ToolName,
 )
 from mcp_gateway.swap_points import GatewayParts
+from mcp_gateway.tool_list_cache import ToolListCache
 
 KEY_OF_AGENT_FOR_ALICE = "key-of-support-agent-for-alice"
 KEY_OF_AGENT_FOR_BOB = "key-of-support-agent-for-bob"
@@ -39,6 +41,35 @@ CREDENTIALS = {
 A_COMPLETE_RESULT = ToolCallResult(
     body={"resultType": "complete", "content": []}, kind="complete"
 )
+
+A_TOOL_SCHEMA: Mapping[str, object] = {
+    "type": "object",
+    "properties": {"query": {"type": "string"}},
+    "required": ["query"],
+}
+
+
+def made_up_tool(name: str, **fields: object) -> Tool:
+    """Return a tool as a server lists it, with the given fields of its definition."""
+    definition = {
+        "name": name,
+        "description": f"The made-up tool {name}.",
+        "inputSchema": A_TOOL_SCHEMA,
+    }
+    return Tool(name=name, definition=definition | fields)
+
+
+NOTES_TOOLS = (
+    made_up_tool("search_notes"),
+    made_up_tool("get_note"),
+    made_up_tool("delete_note"),
+)
+GLOSSARY_TOOLS = (made_up_tool("look_up_term"),)
+APPROVED_DEFINITIONS = {
+    ToolName(server_name, tool.name): tool.definition
+    for server_name, tools in (("notes", NOTES_TOOLS), ("glossary", GLOSSARY_TOOLS))
+    for tool in tools
+}
 
 
 def mcp_request(
@@ -94,6 +125,14 @@ class MadeUpCredentials:
         return self.credential_of.get((caller, server_name))
 
 
+@dataclass
+class MadeUpApprovedTools:
+    definitions: Mapping[ToolName, Mapping[str, object]]
+
+    async def approved_definition(self, tool: ToolName) -> Mapping[str, object] | None:
+        return self.definitions.get(tool)
+
+
 @dataclass(frozen=True)
 class CallTheServerGot:
     tool_name: str
@@ -104,14 +143,26 @@ class CallTheServerGot:
 
 @dataclass
 class MadeUpToolServer:
-    """Returns the result it is given, or fails with the error it is given."""
+    """Lists the tools and returns the result it is given, or fails as it is told."""
 
     result: ToolCallResult = A_COMPLETE_RESULT
     fails_with: Exception | None = None
     calls: list[CallTheServerGot] = field(default_factory=list)
+    tools: tuple[Tool, ...] | None = None  # None: `MadeUpGateway` gives the usual ones
+    seconds_to_live: float = 0.0  # 0: the gateway keeps no copy of the list
+    same_for_every_caller: bool = False
+    list_fails_with: Exception | None = None
+    listed_with: list[str | None] = field(default_factory=list)  # one credential a list
 
     async def list_tools(self, credential: str | None) -> ToolList:
-        return ToolList(tools=(), seconds_to_live=0.0, same_for_every_caller=False)
+        self.listed_with.append(credential)
+        if self.list_fails_with is not None:
+            raise self.list_fails_with
+        return ToolList(
+            tools=self.tools or (),
+            seconds_to_live=self.seconds_to_live,
+            same_for_every_caller=self.same_for_every_caller,
+        )
 
     async def call_tool(
         self,
@@ -166,15 +217,26 @@ class MadeUpGateway:
     Two servers stand behind it, "notes" and "glossary". The agent for alice is granted
     two tools on notes and all of glossary. The same agent for bob is granted the two
     tools on notes. The agent for nobody is granted glossary only. Each grant has a
-    credential of its own.
+    credential of its own. A server a test gives no tools lists its usual ones, and
+    every usual tool is approved as the server lists it.
     """
 
     access: MadeUpAccessPolicy = field(default_factory=lambda: MadeUpAccessPolicy(GRANTS))
     notes: MadeUpToolServer = field(default_factory=MadeUpToolServer)
     glossary: MadeUpToolServer = field(default_factory=MadeUpToolServer)
+    approved: MadeUpApprovedTools = field(
+        default_factory=lambda: MadeUpApprovedTools(APPROVED_DEFINITIONS)
+    )
+    tool_lists: ToolListCache = field(default_factory=ToolListCache)
     rate_limiter: RecordingRateLimiter = field(default_factory=RecordingRateLimiter)
     recorder: RecordingCallRecorder = field(default_factory=RecordingCallRecorder)
     clock: SettableClock = field(default_factory=SettableClock)
+
+    def __post_init__(self) -> None:
+        if self.notes.tools is None:
+            self.notes.tools = NOTES_TOOLS
+        if self.glossary.tools is None:
+            self.glossary.tools = GLOSSARY_TOOLS
 
     @property
     def parts(self) -> GatewayParts:
@@ -188,7 +250,9 @@ class MadeUpGateway:
             ),
             access=self.access,
             credentials=MadeUpCredentials(CREDENTIALS),
+            approved=self.approved,
             tool_servers={"notes": self.notes, "glossary": self.glossary},
+            tool_lists=self.tool_lists,
             rate_limiter=self.rate_limiter,
             recorder=self.recorder,
             clock=self.clock,

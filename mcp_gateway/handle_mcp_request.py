@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from mcp_gateway.approved_tool_lists import approved_tools_of, why_a_call_is_not_served
 from mcp_gateway.gateway_errors import (
     CallNotRecordedError,
     GatewayError,
@@ -21,10 +22,11 @@ from mcp_gateway.gateway_errors import (
     UnknownToolError,
     UnsupportedProtocolVersionError,
 )
-from mcp_gateway.gateway_tool_names import split_gateway_tool_name
+from mcp_gateway.gateway_tool_names import gateway_tool_name, split_gateway_tool_name
 from mcp_gateway.gateway_types import (
     Caller,
     CallRecord,
+    Grant,
     Outcome,
     ToolCallResult,
     ToolName,
@@ -87,6 +89,8 @@ async def handle_mcp_request(
             # The result is returned unread, but for the kind that the record names.
             result = called.body
             outcome = "ok" if called.kind == "complete" else called.kind
+        elif request.method == "tools/list":
+            result = await _list_tools(parts, caller)
         else:
             result = _answer(request)
     except Exception as error:
@@ -107,10 +111,44 @@ async def handle_mcp_request(
 def _answer(request: McpRequest) -> Mapping[str, object]:
     if request.method == "server/discover":
         return _discover_result()
-    if request.method == "tools/list":
-        # Not an unknown method: the gateway serves it once build step 6 is done.
-        raise NotImplementedError("tools/list is built in build step 6.")
     raise UnknownMethodError("The gateway does not answer this method.")
+
+
+async def _list_tools(parts: GatewayParts, caller: Caller) -> Mapping[str, object]:
+    """Return the caller's granted and approved tools from every server, as one page."""
+    grants = sorted(
+        await parts.access.grants_of(caller), key=lambda grant: grant.server_name
+    )
+    # Read at the same time, so the slowest server sets how long the list takes.
+    tools_of_each_server = await asyncio.gather(
+        *(_granted_tools_of(parts, caller, grant) for grant in grants)
+    )
+    return {
+        "resultType": "complete",
+        "tools": [tool for tools in tools_of_each_server for tool in tools],
+        # The list depends on the caller, so nobody else may keep it.
+        "ttlMs": 0,
+        "cacheScope": "private",
+    }
+
+
+async def _granted_tools_of(
+    parts: GatewayParts, caller: Caller, grant: Grant
+) -> list[Mapping[str, object]]:
+    """Return one server's tools for the list, or none if the server cannot be read."""
+    server_name = grant.server_name
+    try:
+        approved = await approved_tools_of(parts, caller, server_name)
+    except Exception:
+        # One broken server does not empty the list of the others.
+        logger.exception("The tool list of the server %s could not be read.", server_name)
+        return []
+    return [
+        # As the server gave it, but for the name.
+        {**tool.definition, "name": gateway_tool_name(ToolName(server_name, tool.name))}
+        for tool in approved
+        if grant.tool_names is None or tool.name in grant.tool_names
+    ]
 
 
 def _tool_on_a_server(parts: GatewayParts, request: McpRequest) -> ToolName | None:
@@ -134,9 +172,13 @@ async def _call_tool(
         raise _unknown_tool(so_far, "unknown_tool")
     if not await parts.access.may_call(so_far.caller, tool):
         raise _unknown_tool(so_far, "refused")
-    # Build step 6 adds the approval check here. Until then a granted call is sent
-    # without it.
+    # Looked up once, so the list of the approval check is read with the credential
+    # the call is sent with.
     credential = await parts.credentials.credential_for(so_far.caller, tool.server_name)
+    # After the access check, so a caller with no grant has no list read for it.
+    not_served_as = await why_a_call_is_not_served(parts, so_far.caller, tool, credential)
+    if not_served_as is not None:
+        raise _unknown_tool(so_far, not_served_as)
     try:
         await parts.recorder.record(_record_of(parts, so_far, "allowed"))
     except Exception:
@@ -154,7 +196,7 @@ async def _call_tool(
 
 
 def _unknown_tool(so_far: _RequestSoFar, outcome: Outcome) -> UnknownToolError:
-    """Return the one answer for a tool that is unknown or not granted."""
+    """Return the one answer for a tool that is unknown, not granted or not approved."""
     # The caller gets the same answer either way. Only the record holds the reason.
     so_far.refused_as = outcome
     return UnknownToolError("Unknown tool.")
