@@ -1,5 +1,6 @@
 """Handles one MCP request: caller, request check, rate limit, method and records."""
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Mapping
@@ -75,11 +76,14 @@ async def handle_mcp_request(
         # nothing from the caller's limit.
         request = read_mcp_request(headers, raw_body)
         so_far.method = request.method
+        if request.method == "tools/call":
+            # Before the rate limit, so the record of a rate-limited call names its tool.
+            so_far.tool = _tool_on_a_server(parts, request)
         if not await parts.rate_limiter.allow(caller):
             raise RateLimitedError("The caller is over its rate limit.")
         outcome: Outcome = "ok"
         if request.method == "tools/call":
-            called = await _call_tool(parts, so_far, request, headers)
+            called = await _call_tool(parts, so_far, request.params, headers)
             # The result is returned unread, but for the kind that the record names.
             result = called.body
             outcome = "ok" if called.kind == "complete" else called.kind
@@ -90,6 +94,11 @@ async def handle_mcp_request(
             # The error answer repeats the id, so the caller can match it to its request.
             error.request_id = request.id
         await _write_last_record(parts, so_far, so_far.refused_as or _outcome_of(error))
+        raise
+    except asyncio.CancelledError:
+        # A cancelled call may already have reached its server, so it still gets its
+        # last record. `CancelledError` is not an `Exception`.
+        await _write_last_record(parts, so_far, "cancelled")
         raise
     await _write_last_record(parts, so_far, outcome)
     return {"jsonrpc": "2.0", "id": request.id, "result": result}
@@ -104,18 +113,25 @@ def _answer(request: McpRequest) -> Mapping[str, object]:
     raise UnknownMethodError("The gateway does not answer this method.")
 
 
-async def _call_tool(
-    parts: GatewayParts,
-    so_far: _RequestSoFar,
-    request: McpRequest,
-    headers: Mapping[str, str],
-) -> ToolCallResult:
-    """Check one tool call, record that it was allowed and send it to its server."""
+def _tool_on_a_server(parts: GatewayParts, request: McpRequest) -> ToolName | None:
+    """Return the tool a call names, or None if the name has no server of the gateway."""
     # `read_mcp_request` has checked that the name is text.
     tool = split_gateway_tool_name(str(request.params["name"]))
     if tool is None or tool.server_name not in parts.tool_servers:
+        return None
+    return tool
+
+
+async def _call_tool(
+    parts: GatewayParts,
+    so_far: _RequestSoFar,
+    params: Mapping[str, object],
+    headers: Mapping[str, str],
+) -> ToolCallResult:
+    """Check one tool call, record that it was allowed and send it to its server."""
+    tool = so_far.tool
+    if tool is None:
         raise _unknown_tool(so_far, "unknown_tool")
-    so_far.tool = tool
     if not await parts.access.may_call(so_far.caller, tool):
         raise _unknown_tool(so_far, "refused")
     # Build step 6 adds the approval check here. Until then a granted call is sent
@@ -131,7 +147,7 @@ async def _call_tool(
     # Sent once, with no retry: a tool call may already have changed something.
     return await parts.tool_servers[tool.server_name].call_tool(
         tool.tool_name,
-        {**request.params, "name": tool.tool_name},
+        {**params, "name": tool.tool_name},
         _param_headers(headers),
         credential,
     )

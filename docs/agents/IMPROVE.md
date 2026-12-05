@@ -21,3 +21,6 @@ Add one line per mistake at the end: the date and what went wrong.
 
 - 2026-12-04: a check added to one reader of a file (refusing `NaN` in the request body)
   was not added to the other reader of the same kind of file.
+- 2026-12-04: a change added a new path through existing code (`tools/call` in the
+  request handler), and its tests left out rules the existing paths already held (the
+  last record that cannot be written, the rate limit).

@@ -100,8 +100,8 @@ next.
 - `ToolServer` has no way yet to hand back a JSON-RPC error from a server, which the
   spec passes on to the caller with the server's code. Step 9 builds it with the
   server client.
-- A request that is cancelled while its server answers writes the `allowed` record and
-  no last record.
+- The record of a tool call that is rate-limited names its server and its tool, because
+  the name is split before the rate limit.
 - The handler returns the whole JSON-RPC response, with `jsonrpc`, `id` and `result`.
 - The `server/discover` result holds no `io.modelcontextprotocol/serverInfo`, which the
   specification says a server should send. Step 8 or 10 can add it once the gateway's

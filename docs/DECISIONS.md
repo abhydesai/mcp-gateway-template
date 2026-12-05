@@ -204,3 +204,9 @@ built.
   record is written.
 - Rejected or not built: `gateway_failed`, which is the outcome for an error the gateway
   did not expect. This failure has its own row in the errors table.
+
+### 2026-12-04: a cancelled request writes a last record with the outcome `cancelled`
+
+- Why: a tool call that is cancelled while its server answers may already have changed
+  something, so the `allowed` record should not be the only trace of it.
+- Rejected or not built: writing no last record for a cancelled request.
