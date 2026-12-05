@@ -1,0 +1,5 @@
+panels/
+briefs/
+
+# The findings file of ai-code-review.
+ai-code-review-findings.json

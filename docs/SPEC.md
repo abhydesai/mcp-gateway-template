@@ -1,0 +1,140 @@
+# Spec
+
+How the whole app works. Update it in the same change that alters how the app works.
+
+## Keeping this file short
+
+This file stays an overview that can be read in one sitting. When a section grows past
+about a page, move its detail to `docs/spec/<area>.md` and leave here a short summary with
+a link to that file. A reader starts here and opens only the area files the task needs.
+
+## What the app does
+
+`mcp-gateway-template` is a small HTTP service that stands between a company's agents and
+its MCP servers. MCP, the Model Context Protocol, is how an agent lists and calls tools
+that a server offers. An agent connects to the gateway as if it were one MCP server. The
+gateway shows the agent the tools it has been granted, from every server behind it, and
+sends each tool call to the server that owns the tool, under a credential chosen for that
+caller.
+
+The gateway exists to control access. It decides which caller may see and call which
+tools. It serves only tools whose definitions a person has approved. It decides under
+which identity a call reaches a server, so that the server's own permissions decide which
+data the caller gets. And it records every call before the call is made.
+
+The project is a template. Someone starts from it and changes it for their own use, so it
+builds little, puts each part that differs between uses behind a swap point, and lists
+what it leaves out and where each would attach.
+
+## What is built
+
+Nothing is built yet. Update this section in the change that builds a part.
+
+## How it works
+
+![The path of one tool call through the gateway](images/architecture.svg)
+
+- A caller is an agent and, optionally, the person it acts for. Each caller has its own
+  gateway key. A person who uses a tool directly is a caller too: the program they use
+  is the agent, acting for them.
+- A server is an MCP server listed in the settings file.
+- A grant gives one caller either every tool of a server or named tools on it, and names
+  the credential the gateway uses on that server for that caller.
+- An approved tool is one whose definition, as the server lists it now, equals the copy
+  in the approved tools file. A person approves a definition by running a command that
+  rewrites the file, and the change is reviewed like any other.
+
+The gateway speaks revision 2026-07-28 of MCP over Streamable HTTP. In that revision
+every request stands alone: there is no handshake and no session, so the gateway keeps no
+state between requests beyond a short-lived copy of each server's tool list.
+
+One request to `POST /mcp` takes this path:
+
+1. Callers. The gateway key in the `Authorization` header is looked up. An unknown key
+   is refused, and nothing further runs.
+2. The request is checked: the protocol version, the headers that repeat the method and
+   the tool name, and the JSON-RPC body. A request whose headers and body disagree is
+   refused.
+3. Rate limit. Each caller has a token bucket that counts requests. A caller over its
+   limit is refused, and no server is reached.
+4. Method. The gateway answers three methods and refuses any other:
+   - `server/discover` is answered by the gateway itself.
+   - `tools/list` reads the tool list of each server the caller has a grant on, keeps
+     the tools that are both granted and approved, and returns them as one list. Each
+     name is prefixed with its server's name, as in `github__create_issue`. A server
+     that fails is left out of the list.
+   - `tools/call` takes the steps below.
+5. Record. One record is written with the caller, the method, the server, the tool, how
+   the request ended and how long it took.
+
+A `tools/call` takes these steps inside step 4:
+
+1. The tool name is split into the server and the tool.
+2. Access. The caller's grants are checked. A call without a grant is refused with the
+   same answer as a tool that does not exist.
+3. Approval. The tool's definition on the server is compared with the approved copy. A
+   tool that is new or changed is refused with the same answer.
+4. A record that the call was allowed is written. If it cannot be written, the call is
+   refused and the server is not reached.
+5. The call is sent to the server once, with the credential the grant names, within the
+   server's time limit.
+6. The result is returned as it came. This includes a tool's own failure, and a result
+   that asks the caller for more input.
+
+`GET /healthz` answers 200 without a key. It takes none of the steps above.
+
+The types, the swap points, the settings file, the errors and the rules are in
+`docs/spec/gateway.md`.
+
+## Features
+
+| Feature | Kind |
+|---|---|
+| `POST /mcp` for `server/discover`, `tools/list` and `tools/call`, answered as one JSON object | Core |
+| A gateway key per caller, where a caller is an agent and optionally the person it acts for | Core |
+| Servers listed in the settings file and reached over Streamable HTTP | Core |
+| Grants per caller: a whole server or named tools, with nothing granted by default | Core |
+| A grant is checked on the tool list and again on every call | Core |
+| A credential per caller and server, so the server decides which data the caller gets | Core |
+| Approved tool definitions: a new or changed tool is withheld until a person approves it | Core |
+| A command that writes the approved tools file from a server's tool list | Core |
+| One merged tool list, each name prefixed with its server's name | Core |
+| A record that a call was allowed, written before the call is sent | Core |
+| A record for every request with a known key, written as one JSON log line | Core |
+| One error shape, with server failures mapped to fixed statuses | Core |
+| Two example MCP servers, one with rows that belong to an owner | Core |
+| A copy of each server's tool list kept in memory for the lifetime the server gives | Extra |
+| A rate limit per caller | Extra |
+| A time limit per server | Extra |
+| `GET /healthz`, which answers 200 without a key | Extra |
+
+## Not built, and where each attaches
+
+| Feature | Where it attaches |
+|---|---|
+| Sign-in through a company identity provider | A new implementation of `CallerDirectory` that checks a signed token |
+| A credential per person, obtained with OAuth, for a service such as GitHub | A new implementation of `ServerCredentials` over a token store |
+| A token the gateway signs for each call, which names the caller | A new implementation of `ServerCredentials`, and a route that serves the public key |
+| Grants by role or group, or from a policy service | A new implementation of `AccessPolicy` |
+| Rules on a call's arguments, such as one repository only | A second method on `AccessPolicy`, called before the call is sent |
+| Approval by a person before a risky call | In the request handler, between the approval check and the allowed record |
+| A registry of servers and approvals with its own review screen | A new implementation of `ApprovedTools`, and where the settings are loaded |
+| Checks on results, such as redaction or a search for injected instructions | In the request handler, after the server call |
+| Limits on which tool combinations one caller may hold | Where the settings are loaded, as a check on each caller's grants |
+| A tool that searches the tool list, for callers with many tools | A tool the gateway answers itself, beside the merged list |
+| Resources, prompts and other MCP methods | A new method on `ToolServer`, and a branch where the method is chosen |
+| Change notices, progress notices and tasks | A streamed answer from the endpoint, and a second way of reading on `ToolServer` |
+| Servers run as local processes | A new implementation of `ToolServer` |
+| Callers and servers on an older revision of MCP | The endpoint, and a second implementation of `ToolServer` |
+| A cache of results for tools the settings name as read-only, with a lifetime | Around the server call in the request handler, with the caller, the tool and the arguments in the key |
+| Retries, and a circuit breaker that skips a failing server | Around the server call in the request handler |
+| A rate limit per server or per tool, or shared by several copies | A new implementation of `RateLimiter` |
+| A tool list cache shared by several copies | The tool list cache, over a shared store |
+| Records that can be queried, and records that hold arguments or results | A new implementation of `CallRecorder` |
+| Metrics and tracing | Middleware where the app is created |
+| Settings and approvals reloaded without a restart | Where the settings are loaded at startup |
+| A container, TLS and deployment | Outside the package, around the command that starts the server |
+
+## Areas
+
+- Gateway: the request path in detail. `docs/spec/gateway.md`.

@@ -1,0 +1,59 @@
+# Agent instructions
+
+Started from [agent-repo-template](https://github.com/abhydesai/agent-repo-template),
+version 2026-12-04.5.
+
+## Starting a new project
+
+If `docs/agents/START.md` exists, the project has not been started yet. Follow that file
+before any other work. Its last step deletes it and this section.
+
+## Before a change
+
+- Read `docs/SPEC.md`, and open only the area files it links to that the change needs.
+- Use the stack in `docs/TECH_STACK.md`. Ask before adding a framework or replacing a
+  choice.
+- Before proposing a new approach or feature, search `docs/DECISIONS.md` for an earlier
+  decision on it.
+- If the work needs a spec or will take more than one session, create its file in
+  `docs/work/` as described in `docs/work/README.md`.
+- If `npm run check`, the hooks or the CI workflow do not exist yet, set them up as
+  described in `docs/agents/CHECKS.md`.
+
+## During a change
+
+- Follow the coding standards in `docs/agents/STANDARDS.md`.
+- Keep the work's file in `docs/work/` current.
+- When the user decides for or against something, add an entry to `docs/DECISIONS.md`.
+- Update `docs/SPEC.md` in the same change that alters how the app works, and
+  `docs/TECH_STACK.md` in the same change that adds or replaces a choice.
+
+## Before the merge
+
+- Run `npm run check`. Fix what the checks find, without weakening any rule. If a rule
+  doesn't suit this project, ask first.
+- Review the change as described in `docs/agents/REVIEW.md` and fix the findings.
+- Follow `docs/agents/IMPROVE.md`.
+- Update `CHANGELOG.md` when the change is one a user of the project would notice.
+- Close the work's file in `docs/work/`: move what lasts into `docs/SPEC.md` and
+  `docs/DECISIONS.md`, then delete it.
+- A change reaches `main` through a pull request, one per stage of the build, which
+  the user merges.
+
+## Commits and pushes
+
+- Leave commits and pushes to the user, unless the user explicitly asks for one in a
+  specific case.
+
+## Releases
+
+- A version is named by its date, as in `2026-12-04`. A second version on the same day
+  adds a number, as in `2026-12-04.1`.
+- The first version is cut when the whole spec is built. Until then each change adds its
+  line under "Unreleased" in `CHANGELOG.md`.
+- To cut a version, rename the "Unreleased" heading in `CHANGELOG.md` to the version and
+  add a new empty "Unreleased" above it. Set `version` in `pyproject.toml` in the form a
+  Python package takes: `2026.12.4` for `2026-12-04`, and `2026.12.4.1` for
+  `2026-12-04.1`.
+- The tag has the version's name and goes on the commit on `main` that holds that
+  change. The user cuts a version.

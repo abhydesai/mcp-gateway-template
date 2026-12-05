@@ -1,0 +1,445 @@
+# The gateway in detail
+
+What `docs/SPEC.md` leaves out: the request and the response, the settings file, the
+approved tools file, the types and swap points, how each step decides, the errors and
+the rules.
+
+## Request and response
+
+`POST /mcp` takes one JSON-RPC request in revision 2026-07-28 of MCP and answers with one
+JSON object. `GET` and `DELETE` on `/mcp` get 405.
+
+| Part of the request | Rule |
+|---|---|
+| `Authorization` | `Bearer <gateway key>`. Any other form is refused like a missing key |
+| `MCP-Protocol-Version` | `2026-07-28` |
+| `Mcp-Method` | Equal to `method` in the body |
+| `Mcp-Name` | On `tools/call`, equal to `params.name` in the body |
+| `method` | `server/discover`, `tools/list` or `tools/call` |
+| `params._meta` | Holds `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` |
+| `params.name` | On `tools/call`, a tool name as the gateway lists it |
+
+The answers:
+
+- `server/discover`: `supportedVersions` holds `2026-07-28`, and `capabilities` holds
+  `tools` only. No server is reached.
+- `tools/list`: every tool of the caller that is granted and approved, in one page. Each
+  tool is as the server gave it, with its name changed to `<server>__<tool>`.
+  `cacheScope` is `private` and `ttlMs` is 0, because the list depends on the caller.
+- `tools/call`: the server's result as it came. A result with `isError` set is the
+  tool's own failure and not the gateway's. A result with `resultType` of
+  `input_required` asks the caller for more input, and the caller sends the call again
+  with the answers.
+
+`GET /healthz` answers 200 with the body `{"status": "ok"}`. It needs no key, reaches no
+server and writes no record.
+
+## Settings
+
+`gateway.toml` holds no secrets. Each key and credential is read from the environment
+variable that the file names. The path of the file comes from `GATEWAY_CONFIG` and
+defaults to `./gateway.toml`.
+
+```toml
+approved_tools_file = "approved_tools.json"  # relative to this file
+
+[rate_limit]
+burst = 20          # requests a caller may send at once
+per_second = 2.0    # requests given back to a caller each second
+
+[[servers]]
+name = "notes"      # lower-case letters, digits and "-"
+url = "http://127.0.0.1:8101/mcp"
+timeout_seconds = 30
+
+[[servers]]
+name = "glossary"
+url = "http://127.0.0.1:8102/mcp"
+timeout_seconds = 30
+
+[[callers]]
+agent = "support-agent"
+acts_for = "alice"  # the person; left out for an agent that acts for nobody
+key_env = "SUPPORT_AGENT_FOR_ALICE_GATEWAY_KEY"
+grants = [
+  # Named tools only, under alice's own credential on the notes server.
+  { server = "notes", tools = ["search_notes", "get_note"],
+    credential_env = "NOTES_TOKEN_ALICE" },
+  # Every tool of the server.
+  { server = "glossary", credential_env = "GLOSSARY_READ_TOKEN" },
+]
+
+[[callers]]
+agent = "report-agent"
+key_env = "REPORT_AGENT_GATEWAY_KEY"
+grants = [
+  { server = "glossary", credential_env = "GLOSSARY_READ_TOKEN" },
+]
+```
+
+The gateway does not start with a settings file it cannot use: a file that is missing,
+cannot be read or is not valid TOML, a missing field, a value of the wrong kind, a number
+that is not above zero, a server name with a character outside the allowed ones, a
+repeated server name, two callers with the same agent and person, a `url` that does not
+start with `http://` or `https://` and name a host, a grant that names an unknown server,
+two grants of one caller on the same server, a `tools` list that is empty, a missing or
+empty environment variable, a key or credential with a space or a line break in it, two
+callers with the same key, or an approved tools file it cannot use. The error names the
+file or the entry.
+
+A grant with no `credential_env` reaches the server with no `Authorization` header.
+
+## The approved tools file
+
+A JSON file that holds, for each server, the definition of each approved tool as the
+server listed it when it was approved:
+
+```json
+{
+  "notes": {
+    "search_notes": {
+      "name": "search_notes",
+      "description": "Search the caller's notes by keyword.",
+      "inputSchema": { "type": "object", "properties": { "query": { "type": "string" } } }
+    }
+  }
+}
+```
+
+The command that writes it:
+
+```sh
+uv run python -m mcp_gateway.approve_tools --server notes --agent support-agent \
+  --person alice
+```
+
+It reads the server's tool list with the credential of that caller's grant, prints which
+tools are added, changed and removed against the file, and rewrites the server's part of
+the file. It refuses a tool whose gateway name is longer than 128 characters or holds a
+character other than a letter, a digit, `_`, `-` or `.`. The change to the file is then
+reviewed and merged like any other, and the gateway reads it at its next start.
+
+## Types
+
+All are frozen dataclasses.
+
+```python
+class Caller:
+    agent: str
+    person: str | None  # the person the agent acts for
+
+
+class Server:
+    name: str
+    url: str
+    timeout_seconds: float
+
+
+class Grant:
+    server_name: str
+    tool_names: frozenset[str] | None  # None grants every tool of the server
+
+
+class ToolName:
+    server_name: str
+    tool_name: str  # the name the server knows the tool by
+
+
+class Tool:
+    name: str  # the name the server knows the tool by
+    definition: Mapping[str, object]  # the tool object as the server gave it
+
+
+class ToolList:
+    tools: tuple[Tool, ...]
+    seconds_to_live: float  # from the server's `ttlMs`
+    same_for_every_caller: bool  # the server's `cacheScope` is "public"
+
+
+class ToolCallResult:
+    body: Mapping[str, object]  # the result object as the server gave it
+    kind: Literal["complete", "tool_error", "input_required"]
+
+
+Outcome = Literal[
+    "allowed",  # written before a call is sent
+    "ok",
+    "tool_error",
+    "input_required",
+    "invalid_request",
+    "rate_limited",
+    "unknown_method",
+    "unknown_tool",
+    "refused",  # no grant
+    "not_approved",  # a new or changed definition
+    "server_failed",
+    "server_timeout",
+]
+
+
+class CallRecord:
+    at: str  # the time of day in UTC, such as "2026-12-04T10:30:00Z"
+    request_id: str  # made by the gateway; the same on both records of one call
+    agent: str
+    person: str  # "" for an agent that acts for nobody
+    method: str  # the method the caller sent, or "" (refused body)
+    server_name: str  # "" unless the request was a tool call
+    tool_name: str  # the name the server knows the tool by, or ""
+    outcome: Outcome
+    duration_ms: int
+```
+
+## Swap points
+
+Each is a `typing.Protocol` with one built implementation. The request handler depends
+only on the protocols. One wiring function names the built implementations, so swapping
+one is a change in that function.
+
+```python
+class CallerDirectory(Protocol):
+    async def find_caller(self, gateway_key: str) -> Caller | None: ...
+
+
+class AccessPolicy(Protocol):
+    async def grants_of(self, caller: Caller) -> tuple[Grant, ...]: ...
+    async def may_call(self, caller: Caller, tool: ToolName) -> bool: ...
+
+
+class ServerCredentials(Protocol):
+    async def credential_for(self, caller: Caller, server_name: str) -> str | None: ...
+
+
+class ApprovedTools(Protocol):
+    async def approved_definition(
+        self, tool: ToolName
+    ) -> Mapping[str, object] | None: ...
+
+
+class ToolServer(Protocol):
+    async def list_tools(self, credential: str | None) -> ToolList: ...
+    async def call_tool(
+        self, tool_name: str, params: Mapping[str, object], credential: str | None
+    ) -> ToolCallResult: ...
+
+
+class RateLimiter(Protocol):
+    async def allow(self, caller: Caller) -> bool: ...
+
+
+class CallRecorder(Protocol):
+    async def record(self, call: CallRecord) -> None: ...
+
+
+class Clock(Protocol):
+    def now(self) -> float: ...  # seconds that only count up
+    def utc_now(self) -> datetime: ...  # the time of day
+```
+
+| Swap point | Built implementation |
+|---|---|
+| `CallerDirectory` | Keys read from the environment at startup, compared in constant time |
+| `AccessPolicy` | The grants in the settings file |
+| `ServerCredentials` | The credential each grant names, read from the environment at startup |
+| `ApprovedTools` | The approved tools file, read at startup |
+| `ToolServer` | One client for a server that speaks revision 2026-07-28 over Streamable HTTP, on `httpx` |
+| `RateLimiter` | A token bucket per caller, in memory |
+| `CallRecorder` | One JSON line per record through Python's logger |
+| `Clock` | The machine's monotonic clock and its time of day |
+
+The tests use a made-up tool server whose tools and results are fixed by a test and which
+can be told to fail, a recorder that can be told to fail, and a clock a test can set.
+
+## Functions
+
+```python
+def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig: ...
+def build_gateway_parts(
+    config: GatewayConfig, http_client: httpx.AsyncClient
+) -> GatewayParts: ...
+def read_mcp_request(headers: Mapping[str, str], raw_body: bytes) -> McpRequest: ...
+def gateway_tool_name(tool: ToolName) -> str: ...
+def split_gateway_tool_name(name: str) -> ToolName | None: ...
+async def approved_tools_of(
+    parts: GatewayParts, caller: Caller, server_name: str
+) -> tuple[Tool, ...]: ...
+async def handle_mcp_request(
+    parts: GatewayParts,
+    gateway_key: str | None,
+    headers: Mapping[str, str],
+    raw_body: bytes,
+) -> Mapping[str, object]: ...
+def create_app(parts: GatewayParts) -> Starlette: ...
+def create_app_from_environment() -> Starlette: ...
+async def approve_tools(
+    config: GatewayConfig, server_name: str, caller: Caller, file: Path
+) -> None: ...
+```
+
+`GatewayParts` holds one `ToolServer` per server name, the tool list cache and one
+implementation of each other swap point. The request handler takes the body as bytes and
+reads it after it has found the caller, so an unknown key is refused before the body is
+checked. `read_mcp_request` is also what the example servers read a request with.
+
+## How each step decides
+
+- Callers. A caller is the pair of an agent and a person, and the person may be absent.
+  The same agent acting for two people is two callers, each with its own key, grants and
+  credentials. The gateway takes the caller from the key alone: nothing in the request's
+  body, headers or `_meta` changes who the caller is.
+- Tool names. The gateway's name for a tool is the server's name, two underscores, and
+  the tool's own name. A server name holds no underscore, so a name splits at its first
+  two underscores in one way only. Two underscores are used and not a dot because the
+  Anthropic and OpenAI APIs refuse a dot in a tool name.
+- Access. Nothing is granted by default. `tools/list` shows a caller only granted tools.
+  `tools/call` checks the grant again, because a caller can send a name it was never
+  shown. A call without a grant gets the answer an unknown tool gets, so a caller cannot
+  learn which tools exist. Its record says `refused`, so the person reading the records
+  can.
+- Approval. A tool is served when the approved tools file holds a definition for it and
+  the definition the server lists now is equal to it, compared as JSON values, so the
+  order of an object's keys does not count. A tool that is missing from the file, or
+  differs in any field, is left out of the list, and a call to it gets the answer an
+  unknown tool gets, with the outcome `not_approved`. Each time a server's list is
+  fetched, the gateway logs every tool it withholds, with the server, the tool and
+  whether it is new or changed. A grant and an approval are both needed.
+- Credentials. The gateway sends a server the credential of the caller's grant on that
+  server, as `Authorization: Bearer <credential>`. The caller's gateway key is never
+  sent to a server, and a credential is never sent to a caller. Two callers with
+  different credentials on one server see that server's data differently, by the
+  server's own rules. A caller with no grant on a server has no credential for it, and
+  the gateway does not fall back to another caller's.
+- The tool list cache. A server's tool list is fetched with the caller's credential,
+  each page followed to the end, and kept in memory for the lifetime the server gives,
+  up to 60 seconds. A list the server marks as the same for every caller is kept once
+  for the server. Any other list is kept for that caller only. A failed fetch is not
+  kept. The cache is per copy of the gateway.
+- The tool list. The servers a caller has grants on are read at the same time, each
+  within the server's time limit. A server that fails or times out is left out and the
+  failure is logged, so one broken server does not empty the list. A server the caller
+  has no grant on is not reached. Tools are ordered by server name and then by the order
+  the server gave.
+- A call. The checks run in this order: the name, the grant, the approval, the allowed
+  record. The gateway sends the caller's `params` as they came, with `name` changed to
+  the tool's own name. The arguments are passed on unread, and so are the answers a
+  caller sends after a result that asked for more input. A server that answers with a
+  stream is read to its final response, and the notices before it are dropped. The
+  result is returned unread, except for `isError` and `resultType`, which set the
+  record's outcome.
+- Server failures. A timeout, a connection failure, a status of 401, 403, 429 or 5xx, or
+  a reply the client cannot read is a failed server. A call is sent once: it is not
+  retried, because a tool call may already have changed something. A JSON-RPC error from
+  the server is passed back to the caller with the server's code and the gateway's own
+  message.
+- Rate limit. A caller's bucket starts full at `burst` and gains `per_second` requests
+  for each second on the clock, up to `burst`. Every request with a known key takes one,
+  also one that is then refused.
+- Records. A call that passes the checks writes a record with the outcome `allowed`
+  before the server is reached. If that record cannot be written, the caller gets an
+  error and the server is not reached, so no tool call happens without a trace. Every
+  request to `POST /mcp` with a known key then ends in exactly one more record that says
+  how it ended. If that record cannot be written, the failure is logged and the caller
+  still gets the response, because the call is already on record. The two records of one
+  call share a `request_id`. A request with a missing or unknown key writes none. A
+  record never holds arguments, a result, a key or a credential.
+
+## Errors
+
+Every error body is a JSON-RPC error: `{"jsonrpc": "2.0", "id": ..., "error": {"code":
+..., "message": "..."}}`. A message never holds a server's reply, a key, a credential or
+a stack trace.
+
+| Cause | Status | JSON-RPC `code` |
+|---|---|---|
+| Missing or unknown gateway key | 401 | -32600 |
+| A body that is not one JSON-RPC request, or a missing `_meta` field | 400 | -32602 |
+| A missing or unsupported `MCP-Protocol-Version` | 400 | -32022 |
+| A header that is missing or disagrees with the body | 400 | -32020 |
+| A method the gateway does not answer | 404 | -32601 |
+| A tool that does not exist, has no grant or is not approved | 400 | -32602 |
+| The caller is over its rate limit | 429 | -32603 |
+| The allowed record could not be written | 503 | -32603 |
+| The server timed out | 504 | -32603 |
+| The server failed in any other way | 502 | -32603 |
+| A path the gateway does not serve | 404 | -32601 |
+| A method the path does not take | 405 | -32601 |
+
+The status for an unknown tool and the statuses for the gateway's own refusals are to be
+checked against the published specification before the endpoint is built.
+
+## The example servers
+
+`examples/` holds two MCP servers for trying the gateway on one machine. They are never
+deployed, and the gateway's package does not import them.
+
+- `examples/notes_server.py`: notes in SQLite, each with an owner. It reads which
+  credential belongs to which owner from the environment, and `search_notes` and
+  `get_note` return only the rows of the owner whose credential called. A note of
+  another owner is answered like a note that does not exist.
+- `examples/glossary_server.py`: `look_up_term` over a fixed dictionary, the same for
+  every credential it accepts.
+
+`examples/gateway.toml` and `examples/approved_tools.json` put both servers behind the
+gateway with three callers: one agent acting for each of two people, and one agent that
+acts for nobody and is granted the glossary only.
+
+## Rules
+
+Each rule is one or more tests. The tests use made-up parts, `httpx.MockTransport` or
+apps called in process, and no network.
+
+1. A request with a missing or unknown key gets 401, whatever its body holds. It reaches
+   no rate limiter and no server, and writes no record.
+2. Every request to `POST /mcp` with a known key writes exactly one record that says how
+   it ended. A call that reaches a server writes one `allowed` record before it, with
+   the same `request_id`.
+3. Every record of a caller that acts for a person holds both the agent and the person.
+4. A caller with no grants gets an empty tool list, and every call it sends is refused.
+5. `tools/list` returns exactly the caller's tools that are granted and approved: no
+   tool of a server with no grant, and no tool outside a grant's named tools.
+6. Two callers with different grants get different lists from the same servers. The
+   same agent acting for two people is two callers.
+7. A call to a tool the caller has no grant for reaches no server. Its response is equal
+   to the response for a tool that does not exist, and its record's outcome is
+   `refused`.
+8. A tool that is missing from the approved tools file, or whose definition differs from
+   it in any field, is not listed and cannot be called. Its call gets the response of a
+   tool that does not exist, and its record's outcome is `not_approved`. The other tools
+   of the server are still served.
+9. A granted, approved call reaches the one server its name gives, with the tool's own
+   name and the caller's other `params` unchanged.
+10. Each server request carries the credential of that caller's grant on that server. No
+    server receives a gateway key or another caller's credential.
+11. No key or credential appears in a response, a log line or the printed form of the
+    settings.
+12. No record holds arguments or a result.
+13. Every gateway tool name splits back into the server and the tool it was made from.
+14. When the `allowed` record cannot be written, the caller gets 503 and the server is
+    not reached.
+15. When the last record of a request cannot be written, the caller still gets the
+    response.
+16. A result with `isError` set is returned as it came, with the outcome `tool_error`. A
+    result that asks for more input is returned as it came, with the outcome
+    `input_required`, and the call sent again with the answers passes every check again.
+17. A tool call is sent to its server at most once.
+18. When one server fails during `tools/list`, the caller still gets the other servers'
+    tools.
+19. Within its lifetime a server's tool list is fetched once. A list that is not the
+    same for every caller is not served to another caller. After its lifetime it is
+    fetched again.
+20. A server that does not answer within its `timeout_seconds` counts as timed out, and
+    the caller gets 504.
+21. A rate-limited request gets 429 and reaches no server. One caller's requests do not
+    use another caller's bucket.
+22. A request whose `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header is missing
+    or disagrees with its body gets 400 and reaches no server.
+23. A method other than the three the gateway answers gets 404 and reaches no server.
+24. A settings file or an approved tools file the gateway cannot use stops the start,
+    with the entry named.
+25. The request handler runs with a test's own implementation of every swap point.
+26. `GET /healthz` without a key gets 200, and writes no record.
+27. The approval command writes the definitions a server lists, reports the added,
+    changed and removed tools, and refuses a tool whose gateway name is too long or
+    holds a character that is not allowed.
+28. Through the gateway and the example servers, two callers who act for different
+    people call the same notes tool and each get only their own notes, and the caller
+    granted the glossary only cannot list or call a notes tool.

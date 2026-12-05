@@ -1,0 +1,172 @@
+# Decisions
+
+A dated log of decisions about this repo: what was chosen, and what was turned down or not
+built.
+
+## Keeping this log
+
+- Add an entry when the user decides for or against something that someone might later
+  question or redo, for example a feature that was considered and not built. Leave out
+  routine implementation detail.
+- Add new entries at the end. Don't edit old entries. To reverse a decision, add a new
+  entry that names the one it replaces.
+- Before proposing a new approach or feature, search this file for an earlier decision on
+  it.
+- When this file gets long, move the older entries to `docs/decisions/` and link to them
+  from here.
+
+## Entry format
+
+```markdown
+### YYYY-MM-DD: the decision in one sentence
+
+- Why: the reason, in a sentence or two.
+- Rejected or not built: what was turned down, and why.
+```
+
+## Log
+
+### 2026-12-04: a caller is an agent and, optionally, the person it acts for
+
+- Why: a record must say who made a call and for whom. Grants and credentials are looked
+  up by the pair, so the same agent can act for two people with different rights.
+- Rejected or not built: a caller that is an agent only, which is smaller and cannot say
+  for whom a call was made.
+
+### 2026-12-04: the gateway sends a server a stored credential chosen for the caller
+
+- Why: each grant names the credential for that caller on that server, so the server's
+  own permissions decide which data the caller gets. It works with a server as it is
+  today, for example with a token per agent on a GitHub server.
+- Rejected or not built: a token the gateway signs for each call, and one credential per
+  server with the caller's scope sent beside it. Both need every server to be built to
+  trust the gateway. Each attaches at `ServerCredentials`.
+
+### 2026-12-04: only tools with an approved definition are served
+
+- Why: a tool's description is text a model reads, and a server can change it after it
+  was connected. A grant is by tool name and does not notice. The approved definitions
+  are a file a command writes, so a change is reviewed as a diff of the full text.
+- Rejected or not built: serving whatever a granted server lists; a fingerprint of each
+  definition in place of the full text, which hides the change from the reviewer; a
+  registry service with its own review screen.
+
+### 2026-12-04: two example MCP servers ship with the template
+
+- Why: with a notes server whose rows belong to an owner and a glossary server that is
+  the same for everyone, someone can run the template on one machine and see two callers
+  get different tools and different rows.
+- Rejected or not built: the gateway alone, tried by hand against a real server, which
+  leaves data access described and not shown.
+
+### 2026-12-04: a record that a call was allowed is written before the call is sent
+
+- Why: the records are how someone later says who did what. If the record cannot be
+  written the call is refused, so no tool call happens without a trace.
+- Rejected or not built: one record after the call, with an error to the caller when it
+  cannot be written, which leaves an action that ran with no record; logging the failure
+  and returning the result, which lets calls go unrecorded.
+
+### 2026-12-04: a tool's gateway name joins the server and the tool with two underscores
+
+- Why: the Anthropic and OpenAI APIs accept only letters, digits, `_` and `-` in a tool
+  name, so a name with a dot is refused when an agent hands the gateway's tool list to a
+  model as it is. A server name holds no underscore, so a name splits in one way only.
+- Rejected or not built: a dot, which the MCP specification allows.
+
+### 2026-12-04: the gateway speaks revision 2026-07-28 of MCP and no earlier one
+
+- Why: in that revision every request stands alone, so the gateway keeps no sessions and
+  any copy can answer any request. It also repeats the method and the tool name in
+  headers, which is what a gateway routes on.
+- Rejected or not built: also answering callers and reaching servers on an older
+  revision, which brings back the handshake and the session.
+
+### 2026-12-04: the protocol is written by hand, with no MCP SDK
+
+- Why: the gateway answers three methods and sends two, each one POST. The wire format
+  stays visible to a reader of the template, and the gateway controls every header and
+  body it sends.
+- Rejected or not built: the official Python SDK.
+
+### 2026-12-04: Starlette for the HTTP service
+
+- Why: the gateway has one endpoint, and its body is read as bytes after the key and the
+  headers are checked. It needs no request models and no generated API description.
+- Rejected or not built: FastAPI.
+
+### 2026-12-04: a caller proves who it is with a fixed gateway key
+
+- Why: the template then runs with no identity provider. `CallerDirectory` is the swap
+  point for a signed token from one.
+- Rejected or not built: checking a signed token against an identity provider's keys in
+  the built version.
+
+### 2026-12-04: a grant names a whole server or exact tools, with no grant by default
+
+- Why: a grant can be read without knowing any matching rules, and a new server or tool
+  is available to nobody until someone grants it.
+- Rejected or not built: name patterns, and grants by role or group. `AccessPolicy` is
+  the swap point for them.
+
+### 2026-12-04: a refused call is answered like a call to an unknown tool
+
+- Why: a caller cannot then learn which tools exist that it may not use. The record
+  holds the real reason.
+- Rejected or not built: an answer of its own for a refused call.
+
+### 2026-12-04: the caller gets one JSON object, and nothing is streamed
+
+- Why: a call still completes, and streaming is the larger half of the transport. A
+  stream from a server is read to its final response.
+- Rejected or not built: passing a server's stream through to the caller, and change
+  notices from servers.
+
+### 2026-12-04: a tool result is returned unread
+
+- Why: a label on a result is not a defence against instructions inside it, and
+  rewriting a result can break it. The gateway reads only whether the tool failed and
+  whether it asks for more input.
+- Rejected or not built: marking results as untrusted, and passing on only short text.
+
+### 2026-12-04: a server's request for more input is passed to the caller
+
+- Why: the caller sends the call again with the answers, and that call passes every
+  check again, so the gateway keeps no state for it.
+- Rejected or not built: counting such a result as a failed server.
+
+### 2026-12-04: a gateway failure on a call is an HTTP status with a JSON-RPC error
+
+- Why: a rate limit, a time limit and a broken server are failures of the gateway or the
+  server, not of the tool, and the status says which.
+- Rejected or not built: returning them as a tool result with `isError`, which a model
+  reads but which hides the cause from the caller's own code.
+
+### 2026-12-04: the gateway's tool list is one page
+
+- Why: the list is already cut to the caller's granted and approved tools.
+- Rejected or not built: pages with a cursor.
+
+### 2026-12-04: a tool call is sent once and its result is not cached
+
+- Why: a tool call may change something, so a second attempt or a stored answer can be
+  wrong. Only a server's tool list is kept, for the lifetime the server gives.
+- Rejected or not built: retries, and a cache of results for read-only tools.
+
+### 2026-12-04: the template keeps a `CHANGELOG.md`, and a version is named by its date
+
+- Why: people start their own gateways from a version of it and need to see what
+  changed since. A version only has to say when it was cut.
+- Rejected or not built: the git log as the only record, and semantic versions.
+
+### 2026-12-04: the first version is cut when the whole spec is built
+
+- Why: a version is a point someone starts their own gateway from, and before the last
+  build step the gateway is not complete.
+- Rejected or not built: a version at each merged pull request.
+
+### 2026-12-04: each stage of the build is reviewed and merged on its own
+
+- Why: `main` gets the checks and the CI early, each review reads a small change, and a
+  defect is found before later steps are built on it.
+- Rejected or not built: one review and one pull request after the last build step.

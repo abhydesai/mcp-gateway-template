@@ -1,0 +1,207 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 920" width="960" height="920"
+     role="img" aria-labelledby="title desc">
+  <title id="title">The path of one tool call through the gateway</title>
+  <desc id="desc">An agent sends a tool call. Inside the gateway it passes the callers
+    step, the request check, the rate limit, the method choice, the access check, the
+    approval check and the record that the call was allowed. It is then sent once to the
+    MCP server that owns the tool, and a last record is written. The first seven steps
+    can refuse the call. Seven steps sit behind swap points.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+            markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f2937"/>
+    </marker>
+    <marker id="arrow-refuse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+            markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#dc2626"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+             fill: #111827; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .name { font-size: 14px; font-weight: 600; text-anchor: middle; }
+      .what { font-size: 12px; fill: #4b5563; text-anchor: middle; }
+      .small { font-size: 11px; fill: #4b5563; }
+      .box { fill: #ffffff; stroke: #1f2937; stroke-width: 1.5; }
+      .flow { stroke: #1f2937; stroke-width: 1.5; fill: none; }
+      .swap { fill: #eef2ff; stroke: #6366f1; stroke-width: 1.2; }
+      .swap-name { font-size: 12px; fill: #3730a3; text-anchor: middle; }
+      .swap-link { stroke: #6366f1; stroke-width: 1.2; stroke-dasharray: 3 3; }
+      .refuse { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.2; }
+      .refuse-flow { stroke: #dc2626; stroke-width: 1.5; }
+      .refuse-status { font-size: 12px; font-weight: 600; fill: #991b1b;
+                       text-anchor: middle; }
+      .refuse-code { font-size: 11px; fill: #991b1b; text-anchor: middle; }
+      .server { fill: #fff7ed; stroke: #ea580c; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect width="960" height="920" fill="#ffffff"/>
+
+  <!-- The agent -->
+  <rect class="box" x="265" y="24" width="240" height="56" rx="8"/>
+  <text class="name" x="385" y="48">Agent</text>
+  <text class="what" x="385" y="66">an MCP client with its own gateway key</text>
+  <line class="flow" x1="385" y1="80" x2="385" y2="158" marker-end="url(#arrow)"/>
+  <text class="mono" x="397" y="110" font-size="12">POST /mcp</text>
+
+  <!-- The gateway -->
+  <rect x="30" y="130" width="680" height="686" rx="12" fill="#f6f8fa" stroke="#d0d7de"
+        stroke-width="1.5"/>
+  <text x="50" y="154" font-size="13" font-weight="600" fill="#4b5563">Gateway</text>
+
+  <!-- Steps -->
+  <rect class="box" x="250" y="160" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="184">Callers</text>
+  <text class="what" x="385" y="202">the key gives the agent and its person</text>
+  <line class="flow" x1="385" y1="216" x2="385" y2="230" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="232" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="256">Request check</text>
+  <text class="what" x="385" y="274">version, headers against the body</text>
+  <line class="flow" x1="385" y1="288" x2="385" y2="302" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="304" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="328">Rate limit</text>
+  <text class="what" x="385" y="346">a token bucket per caller</text>
+  <line class="flow" x1="385" y1="360" x2="385" y2="374" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="376" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="400">Method</text>
+  <text class="what" x="385" y="418">discover, list tools or call a tool</text>
+  <line class="flow" x1="385" y1="432" x2="385" y2="446" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="448" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="472">Access</text>
+  <text class="what" x="385" y="490">the caller needs a grant for the tool</text>
+  <line class="flow" x1="385" y1="504" x2="385" y2="518" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="520" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="544">Approval</text>
+  <text class="what" x="385" y="562">the tool's definition equals the approved copy</text>
+  <line class="flow" x1="385" y1="576" x2="385" y2="590" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="592" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="616">Allowed record</text>
+  <text class="what" x="385" y="634">written before the call is sent</text>
+  <line class="flow" x1="385" y1="648" x2="385" y2="662" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="664" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="688">Server call</text>
+  <text class="what" x="385" y="706">sent once, within the server's time limit</text>
+  <line class="flow" x1="385" y1="720" x2="385" y2="734" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="736" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="760">Record</text>
+  <text class="what" x="385" y="778">how the request ended</text>
+  <line class="flow" x1="385" y1="792" x2="385" y2="846" marker-end="url(#arrow)"/>
+
+  <!-- Swap points -->
+  <rect class="swap" x="50" y="174" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="192">CallerDirectory</text>
+  <line class="swap-link" x1="220" y1="188" x2="250" y2="188"/>
+
+  <rect class="swap" x="50" y="318" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="336">RateLimiter</text>
+  <line class="swap-link" x1="220" y1="332" x2="250" y2="332"/>
+
+  <rect class="swap" x="90" y="390" width="90" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="408">Clock</text>
+  <line class="swap-link" x1="135" y1="346" x2="135" y2="390"/>
+
+  <rect class="swap" x="50" y="462" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="480">AccessPolicy</text>
+  <line class="swap-link" x1="220" y1="476" x2="250" y2="476"/>
+
+  <rect class="swap" x="50" y="534" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="552">ApprovedTools</text>
+  <line class="swap-link" x1="220" y1="548" x2="250" y2="548"/>
+
+  <rect class="swap" x="50" y="606" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="624">CallRecorder</text>
+  <line class="swap-link" x1="220" y1="620" x2="250" y2="620"/>
+
+  <rect class="swap" x="50" y="665" width="170" height="24" rx="12"/>
+  <text class="swap-name mono" x="135" y="681">ServerCredentials</text>
+  <line class="swap-link" x1="220" y1="677" x2="250" y2="677"/>
+  <rect class="swap" x="50" y="695" width="170" height="24" rx="12"/>
+  <text class="swap-name mono" x="135" y="711">ToolServer</text>
+  <line class="swap-link" x1="220" y1="707" x2="250" y2="707"/>
+
+  <rect class="swap" x="50" y="750" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="768">CallRecorder</text>
+  <line class="swap-link" x1="220" y1="764" x2="250" y2="764"/>
+
+  <!-- Refusals -->
+  <line class="refuse-flow" x1="520" y1="188" x2="564" y2="188"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="168" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="185">401</text>
+  <text class="refuse-code" x="631" y="200">unknown key</text>
+
+  <line class="refuse-flow" x1="520" y1="260" x2="564" y2="260"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="240" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="257">400</text>
+  <text class="refuse-code" x="631" y="272">request not accepted</text>
+
+  <line class="refuse-flow" x1="520" y1="332" x2="564" y2="332"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="312" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="329">429</text>
+  <text class="refuse-code" x="631" y="344">over the rate limit</text>
+
+  <line class="refuse-flow" x1="520" y1="404" x2="564" y2="404"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="384" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="401">404</text>
+  <text class="refuse-code" x="631" y="416">unknown method</text>
+
+  <line class="refuse-flow" x1="520" y1="476" x2="564" y2="476"
+        marker-end="url(#arrow-refuse)"/>
+  <line class="refuse-flow" x1="520" y1="536" x2="564" y2="536"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="456" width="130" height="92" rx="6"/>
+  <text class="refuse-status" x="631" y="484">400</text>
+  <text class="refuse-code" x="631" y="500">unknown tool</text>
+  <text class="refuse-code" x="631" y="520">the same answer for</text>
+  <text class="refuse-code" x="631" y="534">both refusals</text>
+
+  <line class="refuse-flow" x1="520" y1="620" x2="564" y2="620"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="600" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="617">503</text>
+  <text class="refuse-code" x="631" y="632">record not written</text>
+
+  <!-- MCP servers -->
+  <text x="840" y="616" font-size="13" font-weight="600" text-anchor="middle">MCP
+    servers</text>
+  <rect class="server" x="750" y="630" width="180" height="40" rx="8"/>
+  <text class="name" x="840" y="655" font-size="13">the tool's server</text>
+  <rect class="server" x="750" y="684" width="180" height="40" rx="8"/>
+  <text class="name" x="840" y="709" font-size="13">other servers</text>
+  <text class="small" x="840" y="746" text-anchor="middle">each server decides which data</text>
+  <text class="small" x="840" y="761" text-anchor="middle">the credential it is sent may see</text>
+
+  <!-- The approval step reads the server's tool list -->
+  <path class="flow" d="M520 566 H905 V628" stroke-dasharray="5 4"
+        marker-end="url(#arrow)"/>
+  <text class="small" x="716" y="560">tool list, kept up to 60 s</text>
+
+  <!-- The call -->
+  <line class="flow" x1="520" y1="692" x2="748" y2="656" marker-end="url(#arrow)"/>
+  <text class="small" x="634" y="700" text-anchor="middle">with the credential</text>
+  <text class="small" x="634" y="714" text-anchor="middle">of the caller's grant</text>
+
+  <!-- The response -->
+  <rect class="box" x="265" y="848" width="240" height="48" rx="8"/>
+  <text class="name" x="385" y="869">Response</text>
+  <text class="what" x="385" y="886">the server's result, as it came</text>
+
+  <!-- Legend -->
+  <rect class="swap" x="560" y="846" width="24" height="14" rx="7"/>
+  <text class="small" x="592" y="857">swap point: a protocol with one built implementation</text>
+  <rect class="refuse" x="560" y="870" width="24" height="14" rx="3"/>
+  <text class="small" x="592" y="881">refusal: returned to the agent with this status</text>
+</svg>
