@@ -11,7 +11,7 @@ JSON object. `GET` and `DELETE` on `/mcp` get 405.
 
 | Part of the request | Rule |
 |---|---|
-| `Authorization` | `Bearer <gateway key>`. Any other form is refused like a missing key |
+| `Authorization` | `Bearer <gateway key>`, sent once. Any other form is refused like a missing key |
 | `MCP-Protocol-Version` | `2026-07-28`, equal to the version in `params._meta` |
 | `Mcp-Method` | Equal to `method` in the body |
 | `Mcp-Name` | On `tools/call`, equal to `params.name` in the body, as plain text |
@@ -424,6 +424,14 @@ a stack trace.
 | The server failed in any other way | 502 | -32603 |
 | A path the gateway does not serve | 404 | -32601 |
 | A method the path does not take | 405 | -32601 |
+| An error the gateway did not expect | 500 | -32603 |
+
+The `id` is the request's own when the gateway has read it, and `null` otherwise: for a
+refused key, a body with no `id` the gateway can read, a path or a method the gateway
+does not serve, and an error the gateway did not expect. A 401 carries `WWW-Authenticate:
+Bearer`, and a 405 carries `Allow` with the methods the path takes. For a failed server
+the message is the gateway's own fixed text, whatever the server client put in its
+error.
 
 The error for an unsupported version also holds `data`, with the versions the gateway
 supports and the one the caller asked for, as the specification gives it:
@@ -435,7 +443,8 @@ and an unknown method. It gives the code and no status for a body that is not va
 JSON, a body that is not a request and an unknown tool, and 400 is the gateway's choice
 for them. It gives 401 for a missing or wrong token and no JSON-RPC body, so that code
 is the gateway's choice, and so are the status and the code of the rate limit, the
-record and the server failures.
+record, the server failures, a path or a method the gateway does not serve, and an
+error the gateway did not expect.
 
 ## The example servers
 

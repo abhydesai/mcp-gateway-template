@@ -14,6 +14,7 @@ from tests.made_up_parts import (
     KEY_OF_AGENT_FOR_ALICE,
     MadeUpGateway,
     MadeUpToolServer,
+    RecorderThatPausesInALastRecord,
     RecordingCallRecorder,
     RecordingRateLimiter,
     mcp_request,
@@ -105,22 +106,6 @@ async def test_a_call_cancelled_while_its_server_answers_is_recorded_as_cancelle
     allowed, last = gateway.recorder.records
     assert (allowed.outcome, last.outcome) == ("allowed", "cancelled")
     assert (last.request_id, last.tool_name) == (allowed.request_id, "get_note")
-
-
-@dataclass
-class RecorderThatPausesInALastRecord(RecordingCallRecorder):
-    """Pauses in the write of each record but `allowed`, until a test lets it go on."""
-
-    writing: asyncio.Event = field(default_factory=asyncio.Event)
-    may_finish: asyncio.Event = field(default_factory=asyncio.Event)
-    writes_started: list[str] = field(default_factory=list)
-
-    async def record(self, call: CallRecord) -> None:
-        if call.outcome != "allowed":
-            self.writes_started.append(call.outcome)
-            self.writing.set()
-            await self.may_finish.wait()
-        self.records.append(call)
 
 
 async def test_a_call_cancelled_while_its_last_record_is_written_keeps_that_record() -> (

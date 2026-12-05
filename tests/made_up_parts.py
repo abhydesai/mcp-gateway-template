@@ -1,5 +1,6 @@
 """Made-up swap points and a made-up MCP request, for tests of the request handler."""
 
+import asyncio
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -196,6 +197,22 @@ class RecordingCallRecorder:
     async def record(self, call: CallRecord) -> None:
         if self.fails:
             raise RuntimeError("the made-up call recorder was told to fail")
+        self.records.append(call)
+
+
+@dataclass
+class RecorderThatPausesInALastRecord(RecordingCallRecorder):
+    """Pauses in the write of each record but `allowed`, until a test lets it go on."""
+
+    writing: asyncio.Event = field(default_factory=asyncio.Event)
+    may_finish: asyncio.Event = field(default_factory=asyncio.Event)
+    writes_started: list[str] = field(default_factory=list)
+
+    async def record(self, call: CallRecord) -> None:
+        if call.outcome != "allowed":
+            self.writes_started.append(call.outcome)
+            self.writing.set()
+            await self.may_finish.wait()
         self.records.append(call)
 
 
