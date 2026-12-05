@@ -22,7 +22,7 @@ Stage 1:
 - [x] 1. The checks, the hooks and the CI workflow for the Python half, as
       `docs/agents/CHECKS.md` describes. Proof: `npm run check` passes locally and the
       `check` job passes on GitHub.
-- [ ] 2. The types, the errors, the settings loader and the approved tools file loader.
+- [x] 2. The types, the errors, the settings loader and the approved tools file loader.
       Proof: rule 24, and rule 11 for the printed form of the settings.
 - [ ] 3. Reading an MCP request: the version, the headers against the body, the
       JSON-RPC body. Proof: rule 22 on the function, and each refused body.
@@ -70,5 +70,8 @@ Stage 4:
 
 ## Notes for the next session
 
-Step 1 is done and merged. No gateway code is written. Step 2 comes next, on a new
-branch.
+Step 1 is done and merged. Step 2 is built on the branch `build-steps-2-to-4`. Step 3
+comes next, on the same branch, after the open question above is checked.
+
+The error classes in `mcp_gateway/gateway_errors.py` hold the statuses of the errors
+table as it stands. If the check before step 3 changes a status, change it there too.

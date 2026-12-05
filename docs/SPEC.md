@@ -28,7 +28,18 @@ what it leaves out and where each would attach.
 
 ## What is built
 
-Nothing is built yet. Update this section in the change that builds a part.
+Update this section in the change that builds a part.
+
+Built:
+
+- The types and the errors, in `mcp_gateway/gateway_types.py` and
+  `mcp_gateway/gateway_errors.py`.
+- The settings loader, in `mcp_gateway/gateway_settings.py`, and the loader of the
+  approved tools file, in `mcp_gateway/approved_tools_file.py`. Both refuse a file the
+  gateway cannot use.
+
+Not built yet: everything else on this page. The gateway does not answer a request, and
+there is no server to start. `docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works
 

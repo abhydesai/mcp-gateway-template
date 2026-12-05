@@ -14,7 +14,9 @@ out and where each would attach.
 
 ## Status
 
-The design is written and nothing is built yet. `docs/SPEC.md` describes how the gateway
+The design is written and the build has started. The types, the errors and the loaders
+of the settings file and the approved tools file are built. The gateway does not answer
+a request yet, and there is no server to start. `docs/SPEC.md` describes how the gateway
 will work, and `docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works

@@ -61,33 +61,43 @@ timeout_seconds = 30
 agent = "support-agent"
 acts_for = "alice"  # the person; left out for an agent that acts for nobody
 key_env = "SUPPORT_AGENT_FOR_ALICE_GATEWAY_KEY"
-grants = [
-  # Named tools only, under alice's own credential on the notes server.
-  { server = "notes", tools = ["search_notes", "get_note"],
-    credential_env = "NOTES_TOKEN_ALICE" },
-  # Every tool of the server.
-  { server = "glossary", credential_env = "GLOSSARY_READ_TOKEN" },
-]
+
+# Named tools only, under alice's own credential on the notes server.
+[[callers.grants]]
+server = "notes"
+tools = ["search_notes", "get_note"]
+credential_env = "NOTES_TOKEN_ALICE"
+
+# Every tool of the server.
+[[callers.grants]]
+server = "glossary"
+credential_env = "GLOSSARY_READ_TOKEN"
 
 [[callers]]
 agent = "report-agent"
 key_env = "REPORT_AGENT_GATEWAY_KEY"
-grants = [
-  { server = "glossary", credential_env = "GLOSSARY_READ_TOKEN" },
-]
+
+[[callers.grants]]
+server = "glossary"
+credential_env = "GLOSSARY_READ_TOKEN"
 ```
 
 The gateway does not start with a settings file it cannot use: a file that is missing,
-cannot be read or is not valid TOML, a missing field, a value of the wrong kind, a number
-that is not above zero, a server name with a character outside the allowed ones, a
-repeated server name, two callers with the same agent and person, a `url` that does not
-start with `http://` or `https://` and name a host, a grant that names an unknown server,
-two grants of one caller on the same server, a `tools` list that is empty, a missing or
-empty environment variable, a key or credential with a space or a line break in it, two
-callers with the same key, or an approved tools file it cannot use. The error names the
-file or the entry.
+cannot be read or is not valid TOML, a missing field, a field the gateway does not read,
+a value of the wrong kind, a number that is not above zero, a server name with a
+character outside the allowed ones, a repeated server name, two callers with the same
+agent and person, a `url` that does not start with `http://` or `https://` and name a
+host, a grant that names an unknown server, two grants of one caller on the same server,
+a `tools` list that is empty, a missing or empty environment variable, a key or
+credential with a space or a line break in it, two callers with the same key, or an
+approved tools file it cannot use. The error names the file or the entry.
 
-A grant with no `credential_env` reaches the server with no `Authorization` header.
+A field the gateway does not read stops the start because a grant with no `tools` gives
+every tool of its server, so a misspelled `tools` would widen the grant if it were
+skipped.
+
+A grant with no `credential_env` reaches the server with no `Authorization` header. A
+caller with no grants is allowed, and gets an empty tool list.
 
 ## The approved tools file
 
@@ -105,6 +115,11 @@ server listed it when it was approved:
   }
 }
 ```
+
+The gateway does not start with an approved tools file it cannot use: a file that is
+missing, cannot be read or is not valid JSON, a key repeated in one object, a server
+whose entry is not an object, or a tool whose entry is not a definition with a `name`
+equal to its key.
 
 The command that writes it:
 

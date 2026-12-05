@@ -8,4 +8,6 @@ the same day adds a number, as in `2026-12-04.1`.
 
 ## Unreleased
 
-- The spec is written. Nothing is built yet.
+- The spec is written.
+- The types, the errors, the settings loader and the loader of the approved tools file
+  are built. The gateway does not answer a request yet.
