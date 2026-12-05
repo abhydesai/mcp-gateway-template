@@ -194,6 +194,7 @@ Outcome = Literal[
     "unknown_tool",
     "refused",  # no grant
     "not_approved",  # a new or changed definition
+    "not_recorded",  # the `allowed` record could not be written, so the call was not sent
     "server_failed",
     "server_timeout",
     "gateway_failed",  # an error the gateway did not expect
@@ -206,7 +207,7 @@ class CallRecord:
     agent: str
     person: str  # "" for an agent that acts for nobody
     method: str  # the method the caller sent, or "" (refused by the request check)
-    server_name: str  # "" unless the request was a tool call
+    server_name: str  # "" unless the request called a tool on one of the servers
     tool_name: str  # the name the server knows the tool by, or ""
     outcome: Outcome
     duration_ms: int
@@ -241,7 +242,11 @@ class ApprovedTools(Protocol):
 class ToolServer(Protocol):
     async def list_tools(self, credential: str | None) -> ToolList: ...
     async def call_tool(
-        self, tool_name: str, params: Mapping[str, object], credential: str | None
+        self,
+        tool_name: str,
+        params: Mapping[str, object],
+        param_headers: Mapping[str, str],  # the caller's `Mcp-Param-` headers
+        credential: str | None,
     ) -> ToolCallResult: ...
 
 
@@ -312,7 +317,9 @@ checked. `read_mcp_request` is also what the example servers read a request with
 - Tool names. The gateway's name for a tool is the server's name, two underscores, and
   the tool's own name. A server name holds no underscore, so a name splits at its first
   two underscores in one way only. Two underscores are used and not a dot because the
-  Anthropic and OpenAI APIs refuse a dot in a tool name.
+  Anthropic and OpenAI APIs refuse a dot in a tool name. A name that does not split, or
+  whose server is not in the settings, is an unknown tool. Its record's outcome is
+  `unknown_tool`, and the record names no server and no tool.
 - Access. Nothing is granted by default. `tools/list` shows a caller only granted tools.
   `tools/call` checks the grant again, because a caller can send a name it was never
   shown. A call without a grant gets the answer an unknown tool gets, so a caller cannot
@@ -343,11 +350,13 @@ checked. `read_mcp_request` is also what the example servers read a request with
   the server gave.
 - A call. The checks run in this order: the name, the grant, the approval, the allowed
   record. The gateway sends the caller's `params` as they came, with `name` changed to
-  the tool's own name. The arguments are passed on unread, and so are the answers a
-  caller sends after a result that asked for more input. A server that answers with a
-  stream is read to its final response, and the notices before it are dropped. The
-  result is returned unread, except for `isError` and `resultType`, which set the
-  record's outcome.
+  the tool's own name, and each `Mcp-Param-` header the caller sent, unchanged. A
+  server refuses a call when such a header is missing or differs from the body, for a
+  parameter its tool definition marks with `x-mcp-header`. The arguments are passed on
+  unread, and so are the answers a caller sends after a result that asked for more
+  input. A server that answers with a stream is read to its final response, and the
+  notices before it are dropped. The result is returned unread, except for `isError`
+  and `resultType`, which set the record's outcome.
 - Server failures. A timeout, a connection failure, a status of 401, 403, 429 or 5xx, or
   a reply the client cannot read is a failed server. A call is sent once: it is not
   retried, because a tool call may already have changed something. A JSON-RPC error from
@@ -361,10 +370,11 @@ checked. `read_mcp_request` is also what the example servers read a request with
   before the server is reached. If that record cannot be written, the caller gets an
   error and the server is not reached, so no tool call happens without a trace. Every
   request to `POST /mcp` with a known key then ends in exactly one more record that says
-  how it ended. If that record cannot be written, the failure is logged and the caller
-  still gets the response, because the call is already on record. The two records of one
-  call share a `request_id`. A request with a missing or unknown key writes none. A
-  request that ends in an error the gateway did not expect is recorded as
+  how it ended. For a call whose `allowed` record could not be written, it says
+  `not_recorded`. If the last record cannot be written, the failure is logged and the
+  caller still gets the response, because the call is already on record. The two records
+  of one call share a `request_id`. A request with a missing or unknown key writes none.
+  A request that ends in an error the gateway did not expect is recorded as
   `gateway_failed`. A record never holds arguments, a result, a key or a credential.
 
 ## Errors
@@ -450,7 +460,7 @@ apps called in process, and no network.
 12. No record holds arguments or a result.
 13. Every gateway tool name splits back into the server and the tool it was made from.
 14. When the `allowed` record cannot be written, the caller gets 503 and the server is
-    not reached.
+    not reached. The outcome of the request's last record is `not_recorded`.
 15. When the last record of a request cannot be written, the caller still gets the
     response.
 16. A result with `isError` set is returned as it came, with the outcome `tool_error`. A

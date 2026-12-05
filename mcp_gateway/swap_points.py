@@ -49,9 +49,17 @@ class ToolServer(Protocol):
         ...
 
     async def call_tool(
-        self, tool_name: str, params: Mapping[str, object], credential: str | None
+        self,
+        tool_name: str,
+        params: Mapping[str, object],
+        param_headers: Mapping[str, str],
+        credential: str | None,
     ) -> ToolCallResult:
-        """Send one call to the server and return its result as it came."""
+        """Send one call to the server and return its result as it came.
+
+        `params` holds the tool's own name. `param_headers` are the caller's
+        `Mcp-Param-` headers, sent on unchanged.
+        """
         ...
 
 
@@ -81,12 +89,14 @@ class Clock(Protocol):
 class GatewayParts:
     """One implementation of each swap point the request handler uses.
 
-    It holds the parts of the methods built so far. `AccessPolicy`, `ServerCredentials`,
-    `ApprovedTools` and the `ToolServer` of each server are added with `tools/call` and
-    `tools/list`.
+    It holds the parts of the methods built so far. `ApprovedTools` and the tool list
+    cache are added with `tools/list`.
     """
 
     callers: CallerDirectory
+    access: AccessPolicy
+    credentials: ServerCredentials
+    tool_servers: Mapping[str, ToolServer]  # by server name
     rate_limiter: RateLimiter
     recorder: CallRecorder
     clock: Clock

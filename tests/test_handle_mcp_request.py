@@ -231,27 +231,18 @@ async def test_an_error_the_gateway_did_not_expect_still_writes_one_record() -> 
     assert (record.outcome, record.method) == ("gateway_failed", "server/discover")
 
 
-# Build steps 5 and 6 replace this test with the tests of the two methods.
-@pytest.mark.parametrize(
-    ("method", "request_of_method"),
-    [
-        ("tools/list", mcp_request("tools/list")),
-        ("tools/call", mcp_request("tools/call", name="notes__search_notes")),
-    ],
-)
-async def test_a_tool_method_that_is_not_built_yet_fails_and_is_not_taken_as_unknown(
-    method: str, request_of_method: tuple[dict[str, str], bytes]
-) -> None:
+# Build step 6 replaces this test with the tests of `tools/list`.
+async def test_the_tool_list_is_not_built_yet_and_is_not_taken_as_unknown() -> None:
     gateway = MadeUpGateway()
 
     with pytest.raises(NotImplementedError) as failed:
         await handle_mcp_request(
-            gateway.parts, KEY_OF_AGENT_FOR_ALICE, *request_of_method
+            gateway.parts, KEY_OF_AGENT_FOR_ALICE, *mcp_request("tools/list")
         )
 
     assert not isinstance(failed.value, GatewayError)
     [record] = gateway.recorder.records
-    assert (record.outcome, record.method) == ("gateway_failed", method)
+    assert (record.outcome, record.method) == ("gateway_failed", "tools/list")
 
 
 async def test_each_request_gets_a_request_id_of_its_own() -> None:

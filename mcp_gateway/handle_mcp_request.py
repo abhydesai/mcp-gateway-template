@@ -1,10 +1,12 @@
-"""Handles one MCP request: caller, request check, rate limit, method and record."""
+"""Handles one MCP request: caller, request check, rate limit, method and records."""
 
 import logging
 import uuid
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from mcp_gateway.gateway_errors import (
+    CallNotRecordedError,
     GatewayError,
     HeaderMismatchError,
     InvalidGatewayKeyError,
@@ -12,10 +14,20 @@ from mcp_gateway.gateway_errors import (
     InvalidParamsError,
     InvalidRequestError,
     RateLimitedError,
+    ServerFailedError,
+    ServerTimeoutError,
     UnknownMethodError,
+    UnknownToolError,
     UnsupportedProtocolVersionError,
 )
-from mcp_gateway.gateway_types import Caller, CallRecord, Outcome
+from mcp_gateway.gateway_tool_names import split_gateway_tool_name
+from mcp_gateway.gateway_types import (
+    Caller,
+    CallRecord,
+    Outcome,
+    ToolCallResult,
+    ToolName,
+)
 from mcp_gateway.read_mcp_request import PROTOCOL_VERSION, McpRequest, read_mcp_request
 from mcp_gateway.swap_points import GatewayParts
 
@@ -28,6 +40,18 @@ REFUSED_BY_THE_REQUEST_CHECK = (
     UnsupportedProtocolVersionError,
     HeaderMismatchError,
 )
+
+
+@dataclass
+class _RequestSoFar:
+    """What the records of one request say, filled in as the request goes on."""
+
+    caller: Caller
+    record_id: str
+    started: float
+    method: str = ""
+    tool: ToolName | None = None  # set once a call names a tool on one of the servers
+    refused_as: Outcome | None = None  # why a call got the answer of an unknown tool
 
 
 async def handle_mcp_request(
@@ -44,22 +68,30 @@ async def handle_mcp_request(
     if caller is None:
         raise InvalidGatewayKeyError("The gateway key is missing or unknown.")
 
-    record_id = uuid.uuid4().hex
+    so_far = _RequestSoFar(caller=caller, record_id=uuid.uuid4().hex, started=started)
     request: McpRequest | None = None
     try:
         # The request check comes before the rate limit, so a request it refuses takes
         # nothing from the caller's limit.
         request = read_mcp_request(headers, raw_body)
+        so_far.method = request.method
         if not await parts.rate_limiter.allow(caller):
             raise RateLimitedError("The caller is over its rate limit.")
-        result = _answer(request)
+        outcome: Outcome = "ok"
+        if request.method == "tools/call":
+            called = await _call_tool(parts, so_far, request, headers)
+            # The result is returned unread, but for the kind that the record names.
+            result = called.body
+            outcome = "ok" if called.kind == "complete" else called.kind
+        else:
+            result = _answer(request)
     except Exception as error:
         if isinstance(error, GatewayError) and request is not None:
             # The error answer repeats the id, so the caller can match it to its request.
             error.request_id = request.id
-        await _record(parts, caller, record_id, request, _outcome_of(error), started)
+        await _write_last_record(parts, so_far, so_far.refused_as or _outcome_of(error))
         raise
-    await _record(parts, caller, record_id, request, "ok", started)
+    await _write_last_record(parts, so_far, outcome)
     return {"jsonrpc": "2.0", "id": request.id, "result": result}
 
 
@@ -69,9 +101,55 @@ def _answer(request: McpRequest) -> Mapping[str, object]:
     if request.method == "tools/list":
         # Not an unknown method: the gateway serves it once build step 6 is done.
         raise NotImplementedError("tools/list is built in build step 6.")
-    if request.method == "tools/call":
-        raise NotImplementedError("tools/call is built in build step 5.")
     raise UnknownMethodError("The gateway does not answer this method.")
+
+
+async def _call_tool(
+    parts: GatewayParts,
+    so_far: _RequestSoFar,
+    request: McpRequest,
+    headers: Mapping[str, str],
+) -> ToolCallResult:
+    """Check one tool call, record that it was allowed and send it to its server."""
+    # `read_mcp_request` has checked that the name is text.
+    tool = split_gateway_tool_name(str(request.params["name"]))
+    if tool is None or tool.server_name not in parts.tool_servers:
+        raise _unknown_tool(so_far, "unknown_tool")
+    so_far.tool = tool
+    if not await parts.access.may_call(so_far.caller, tool):
+        raise _unknown_tool(so_far, "refused")
+    # Build step 6 adds the approval check here. Until then a granted call is sent
+    # without it.
+    credential = await parts.credentials.credential_for(so_far.caller, tool.server_name)
+    try:
+        await parts.recorder.record(_record_of(parts, so_far, "allowed"))
+    except Exception:
+        logger.exception("The record that a call was allowed could not be written.")
+        raise CallNotRecordedError(
+            "The call could not be recorded, so it was not sent."
+        ) from None
+    # Sent once, with no retry: a tool call may already have changed something.
+    return await parts.tool_servers[tool.server_name].call_tool(
+        tool.tool_name,
+        {**request.params, "name": tool.tool_name},
+        _param_headers(headers),
+        credential,
+    )
+
+
+def _unknown_tool(so_far: _RequestSoFar, outcome: Outcome) -> UnknownToolError:
+    """Return the one answer for a tool that is unknown or not granted."""
+    # The caller gets the same answer either way. Only the record holds the reason.
+    so_far.refused_as = outcome
+    return UnknownToolError("Unknown tool.")
+
+
+def _param_headers(headers: Mapping[str, str]) -> dict[str, str]:
+    return {
+        name: value
+        for name, value in headers.items()
+        if name.lower().startswith("mcp-param-")
+    }
 
 
 def _discover_result() -> Mapping[str, object]:
@@ -93,30 +171,36 @@ def _outcome_of(error: Exception) -> Outcome:
         return "rate_limited"
     if isinstance(error, UnknownMethodError):
         return "unknown_method"
+    if isinstance(error, CallNotRecordedError):
+        return "not_recorded"
+    if isinstance(error, ServerTimeoutError):
+        return "server_timeout"
+    if isinstance(error, ServerFailedError):
+        return "server_failed"
     return "gateway_failed"
 
 
-async def _record(
-    parts: GatewayParts,
-    caller: Caller,
-    record_id: str,
-    request: McpRequest | None,
-    outcome: Outcome,
-    started: float,
+def _record_of(
+    parts: GatewayParts, so_far: _RequestSoFar, outcome: Outcome
+) -> CallRecord:
+    return CallRecord(
+        at=parts.clock.utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        request_id=so_far.record_id,
+        agent=so_far.caller.agent,
+        person=so_far.caller.person or "",
+        method=so_far.method,
+        server_name=so_far.tool.server_name if so_far.tool else "",
+        tool_name=so_far.tool.tool_name if so_far.tool else "",
+        outcome=outcome,
+        duration_ms=round((parts.clock.now() - so_far.started) * 1000),
+    )
+
+
+async def _write_last_record(
+    parts: GatewayParts, so_far: _RequestSoFar, outcome: Outcome
 ) -> None:
     """Write the last record. A failing recorder is logged and does not stop the reply."""
-    record = CallRecord(
-        at=parts.clock.utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
-        request_id=record_id,
-        agent=caller.agent,
-        person=caller.person or "",
-        method=request.method if request else "",
-        server_name="",
-        tool_name="",
-        outcome=outcome,
-        duration_ms=round((parts.clock.now() - started) * 1000),
-    )
     try:
-        await parts.recorder.record(record)
+        await parts.recorder.record(_record_of(parts, so_far, outcome))
     except Exception:
         logger.exception("The call recorder failed.")
