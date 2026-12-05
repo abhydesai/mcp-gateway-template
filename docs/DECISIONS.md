@@ -292,3 +292,14 @@ built.
   a record is swapped in, writes to its store and raises.
 - Rejected or not built: a built recorder that writes to a file or a database and
   refuses the call when the write fails.
+
+### 2026-12-05: the built recorder catches a log that cannot be opened or written
+
+- Why: the entry "the built recorder logs each record and never refuses a call" of
+  2026-12-05 says Python's logging does not raise when a handler fails. That holds
+  for most handlers and not for all: a file handler that opens its file at the first
+  line raises `OSError` when the file cannot be opened. The recorder catches
+  `OSError`, says on standard error that a record was not logged, and the call goes
+  through, as the earlier entry meant.
+- Rejected or not built: catching every error a handler can raise. Any other error
+  is a fault in the handler, and the call it stops gets 503.

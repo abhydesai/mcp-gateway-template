@@ -73,8 +73,10 @@ def create_app_from_environment() -> Starlette:
 
     @contextlib.asynccontextmanager
     async def close_the_client_at_the_end(app: Starlette) -> AsyncGenerator[None]:
-        yield
-        await http_client.aclose()
+        try:
+            yield
+        finally:
+            await http_client.aclose()
 
     return create_app(
         build_gateway_parts(config, http_client), lifespan=close_the_client_at_the_end

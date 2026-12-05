@@ -80,18 +80,18 @@ async def _approval_of(parts: GatewayParts, server_name: str, tool: Tool) -> App
     approved = await parts.approved.approved_definition(ToolName(server_name, tool.name))
     if approved is None:
         return "new"
-    return "approved" if _equal_as_json(approved, tool.definition) else "changed"
+    return "approved" if equal_as_json(approved, tool.definition) else "changed"
 
 
-def _equal_as_json(one: object, other: object) -> bool:
+def equal_as_json(one: object, other: object) -> bool:
     """Say whether two values read from JSON are the same JSON value."""
     # Python counts `True == 1`, and JSON does not.
     if isinstance(one, bool) or isinstance(other, bool):
         return one is other
     if isinstance(one, Mapping) and isinstance(other, Mapping):
         return one.keys() == other.keys() and all(
-            _equal_as_json(value, other[key]) for key, value in one.items()
+            equal_as_json(value, other[key]) for key, value in one.items()
         )
     if isinstance(one, list) and isinstance(other, list):
-        return len(one) == len(other) and all(map(_equal_as_json, one, other))
+        return len(one) == len(other) and all(map(equal_as_json, one, other))
     return one == other

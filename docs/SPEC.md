@@ -71,8 +71,11 @@ Built:
 - The wiring, in `mcp_gateway/gateway_from_settings.py`: `build_gateway_parts` names
   the built implementation of each swap point, and `create_app_from_environment`
   builds the app from the settings file, for Uvicorn to start.
+- The approval command, in `mcp_gateway/approve_tools.py`: it reads one server's tool
+  list as one caller sees it and writes it as the server's part of the approved tools
+  file.
 
-Not built yet: the approval command, the two example servers with their settings, and
+Not built yet: the two example servers with their settings, and
 the files a user copies to start (`gateway.example.toml` and `.env.example`).
 `docs/work/build-the-gateway.md` lists the build steps.
 
@@ -122,8 +125,10 @@ A `tools/call` takes these steps inside step 4:
    same answer as a tool that does not exist.
 3. Approval. The tool's definition on the server is compared with the approved copy. A
    tool that is new or changed is refused with the same answer.
-4. A record that the call was allowed is written. If it cannot be written, the call is
-   refused and is not sent.
+4. A record that the call was allowed is written. If the recorder says it cannot be
+   written, the call is refused and is not sent. The built recorder writes to the log
+   and does not say so, so it refuses no call. A recorder that must not lose a record
+   is swapped in.
 5. The call is sent to the server once, with the credential the grant names, within the
    server's time limit.
 6. The result is returned as it came. This includes a tool's own failure, and a result

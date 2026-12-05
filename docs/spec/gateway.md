@@ -127,9 +127,9 @@ server listed it when it was approved:
 {
   "notes": {
     "search_notes": {
-      "name": "search_notes",
       "description": "Search the caller's notes by keyword.",
-      "inputSchema": { "type": "object", "properties": { "query": { "type": "string" } } }
+      "inputSchema": { "type": "object", "properties": { "query": { "type": "string" } } },
+      "name": "search_notes"
     }
   }
 }
@@ -147,11 +147,22 @@ uv run python -m mcp_gateway.approve_tools --server notes --agent support-agent 
   --person alice
 ```
 
+`--person` is left out for an agent that acts for nobody. The command reads the
+settings file the gateway reads, so the approved tools file must already be there. A
+file that holds `{}` approves nothing yet.
+
 It reads the server's tool list with the credential of that caller's grant, prints which
 tools are added, changed and removed against the file, and rewrites the server's part of
-the file. It refuses a tool whose gateway name is longer than 128 characters or holds a
-character other than a letter, a digit, `_`, `-` or `.`. The change to the file is then
-reviewed and merged like any other, and the gateway reads it at its next start.
+the file with every tool the server listed. The other servers' parts stay as they are.
+The keys of every object are written in order, so a server that only reorders the keys
+of a definition changes nothing in the file.
+
+It writes nothing and ends with exit code 1 for a server the settings do not hold, a
+caller with no grant on the server, a server that fails or does not answer in time, a
+tool the server lists twice, and a tool whose gateway name is longer than 128
+characters or holds a character other than a letter, a digit, `_`, `-` or `.`. The
+change to the file is then reviewed and merged like any other, and the gateway reads it
+at its next start.
 
 ## Types
 
@@ -322,9 +333,16 @@ def create_app(
 ) -> Starlette: ...
 def create_app_from_environment() -> Starlette: ...
 async def approve_tools(
-    config: GatewayConfig, server_name: str, caller: Caller, file: Path
-) -> None: ...
+    config: GatewayConfig,
+    server_name: str,
+    caller: Caller,
+    file: Path,
+    http_client: httpx.AsyncClient,
+) -> ApprovalChanges: ...
 ```
+
+`approve_tools` returns the names of the added, changed and removed tools, and raises
+`ApprovalError` when it writes nothing. The command prints them.
 
 `GatewayParts` holds one `ToolServer` per server name, the tool list cache and one
 implementation of each other swap point. The request handler takes the body as bytes and
@@ -434,9 +452,11 @@ process has set up no logging of its own.
   The write of a last record is finished even if the request is cancelled during it,
   and that record stays the request's last one.
   A record never holds arguments, a result, a key or a credential. The built
-  recorder writes to Python's logger, which does not raise when a line cannot be
-  written, so it never refuses a call. A recorder that must not lose a record is
-  another implementation of `CallRecorder`.
+  recorder writes to Python's logger and does not refuse a call when a line cannot
+  be written: a handler reports its own failure, and the recorder catches the
+  `OSError` of a log that cannot be opened or written and says so on standard
+  error. A recorder that must not lose a record is another implementation of
+  `CallRecorder`, which raises when its write fails.
 
 ## Errors
 
@@ -565,7 +585,7 @@ apps called in process, and no network.
 26. `GET /healthz` without a key gets 200, and writes no record.
 27. The approval command writes the definitions a server lists, reports the added,
     changed and removed tools, and refuses a tool whose gateway name is too long or
-    holds a character that is not allowed.
+    holds a character that is not allowed. When it refuses, the file is as it was.
 28. Through the gateway and the example servers, two callers who act for different
     people call the same notes tool and each get only their own notes, and the caller
     granted the glossary only cannot list or call a notes tool.
