@@ -7,6 +7,10 @@ class SettingsError(Exception):
     """A settings or approved tools file the gateway cannot use, with the entry named."""
 
 
+class ApprovalError(Exception):
+    """A server's tool list the approval command does not write, with the reason."""
+
+
 class GatewayError(Exception):
     """A refused or failed request. Each subclass fixes the status and JSON-RPC code."""
 

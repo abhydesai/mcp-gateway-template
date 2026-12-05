@@ -71,8 +71,11 @@ Built:
 - The wiring, in `mcp_gateway/gateway_from_settings.py`: `build_gateway_parts` names
   the built implementation of each swap point, and `create_app_from_environment`
   builds the app from the settings file, for Uvicorn to start.
+- The approval command, in `mcp_gateway/approve_tools.py`: it reads one server's tool
+  list as one caller sees it and writes it as the server's part of the approved tools
+  file.
 
-Not built yet: the approval command, the two example servers with their settings, and
+Not built yet: the two example servers with their settings, and
 the files a user copies to start (`gateway.example.toml` and `.env.example`).
 `docs/work/build-the-gateway.md` lists the build steps.
 

@@ -21,8 +21,9 @@ lists a caller's granted and approved tools, sends a granted and approved tool c
 its server within the server's time limit and writes the records. The rate limiter
 is built too, and so are the HTTP app with `POST /mcp` and `GET /healthz`, the
 client that reaches a server and the wiring that builds the app from a settings
-file. The gateway starts under Uvicorn. The approval command, the example servers
-and the example settings to start from are not built yet.
+file. The gateway starts under Uvicorn, and the approval command writes the
+approved tools file. The example servers and the example settings to start from are
+not built yet.
 `docs/SPEC.md` describes how the gateway will work, and
 `docs/work/build-the-gateway.md` lists the build steps.
 
