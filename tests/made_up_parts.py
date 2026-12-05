@@ -16,8 +16,10 @@ from mcp_gateway.gateway_types import (
 from mcp_gateway.swap_points import GatewayParts
 
 KEY_OF_AGENT_FOR_ALICE = "key-of-support-agent-for-alice"
+KEY_OF_AGENT_FOR_BOB = "key-of-support-agent-for-bob"
 KEY_OF_AGENT_FOR_NOBODY = "key-of-report-agent"
 AGENT_FOR_ALICE = Caller(agent="support-agent", person="alice")
+AGENT_FOR_BOB = Caller(agent="support-agent", person="bob")
 AGENT_FOR_NOBODY = Caller(agent="report-agent", person=None)
 
 GRANTS = {
@@ -25,11 +27,13 @@ GRANTS = {
         Grant("notes", frozenset({"search_notes", "get_note"})),
         Grant("glossary", None),
     ),
+    AGENT_FOR_BOB: (Grant("notes", frozenset({"search_notes", "get_note"})),),
     AGENT_FOR_NOBODY: (Grant("glossary", None),),
 }
 CREDENTIALS = {
     (AGENT_FOR_ALICE, "notes"): "notes-token-of-alice",
     (AGENT_FOR_ALICE, "glossary"): "glossary-token-of-alice",
+    (AGENT_FOR_BOB, "notes"): "notes-token-of-bob",
     (AGENT_FOR_NOBODY, "glossary"): "glossary-token-of-report-agent",
 }
 A_COMPLETE_RESULT = ToolCallResult(
@@ -160,8 +164,9 @@ class MadeUpGateway:
     """The handler's parts, with each made-up part kept for a test to read.
 
     Two servers stand behind it, "notes" and "glossary". The agent for alice is granted
-    two tools on notes and all of glossary. The agent for nobody is granted glossary
-    only. Each grant has a credential of its own.
+    two tools on notes and all of glossary. The same agent for bob is granted the two
+    tools on notes. The agent for nobody is granted glossary only. Each grant has a
+    credential of its own.
     """
 
     access: MadeUpAccessPolicy = field(default_factory=lambda: MadeUpAccessPolicy(GRANTS))
@@ -177,6 +182,7 @@ class MadeUpGateway:
             callers=MadeUpCallers(
                 {
                     KEY_OF_AGENT_FOR_ALICE: AGENT_FOR_ALICE,
+                    KEY_OF_AGENT_FOR_BOB: AGENT_FOR_BOB,
                     KEY_OF_AGENT_FOR_NOBODY: AGENT_FOR_NOBODY,
                 }
             ),

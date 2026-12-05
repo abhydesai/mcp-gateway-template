@@ -197,6 +197,7 @@ Outcome = Literal[
     "not_recorded",  # the `allowed` record could not be written, so the call was not sent
     "server_failed",
     "server_timeout",
+    "cancelled",  # the request was cancelled before it ended
     "gateway_failed",  # an error the gateway did not expect
 ]
 
@@ -375,7 +376,9 @@ checked. `read_mcp_request` is also what the example servers read a request with
   caller still gets the response, because the call is already on record. The two records
   of one call share a `request_id`. A request with a missing or unknown key writes none.
   A request that ends in an error the gateway did not expect is recorded as
-  `gateway_failed`. A record never holds arguments, a result, a key or a credential.
+  `gateway_failed`. A request that is cancelled, for example because the caller hung
+  up, is recorded as `cancelled`. If it was a call, its server may already have acted.
+  A record never holds arguments, a result, a key or a credential.
 
 ## Errors
 

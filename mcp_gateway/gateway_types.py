@@ -18,6 +18,7 @@ Outcome = Literal[
     "not_recorded",  # the `allowed` record could not be written, so the call was not sent
     "server_failed",
     "server_timeout",
+    "cancelled",  # the request was cancelled before it ended
     "gateway_failed",  # an error the gateway did not expect
 ]
 
@@ -73,7 +74,7 @@ class CallRecord:
     agent: str
     person: str  # "" for an agent that acts for nobody
     method: str  # the method the caller sent, or "" (refused by the request check)
-    server_name: str  # "" unless the request was a tool call
+    server_name: str  # "" unless the request called a tool on one of the servers
     tool_name: str  # the name the server knows the tool by, or ""
     outcome: Outcome
     duration_ms: int

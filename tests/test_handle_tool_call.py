@@ -17,6 +17,7 @@ from mcp_gateway.handle_mcp_request import handle_mcp_request
 from tests.made_up_parts import (
     AGENT_FOR_ALICE,
     KEY_OF_AGENT_FOR_ALICE,
+    KEY_OF_AGENT_FOR_BOB,
     KEY_OF_AGENT_FOR_NOBODY,
     CallTheServerGot,
     MadeUpAccessPolicy,
@@ -59,6 +60,8 @@ async def test_a_granted_call_reaches_its_server_and_its_result_comes_back_unrea
         arguments={"query": PRIVATE_ARGUMENT, "region": "eu"},
     )
     headers["Mcp-Param-Region"] = "eu"
+    # What the endpoint read the gateway key from. It must stay with the gateway.
+    headers["Authorization"] = f"Bearer {KEY_OF_AGENT_FOR_ALICE}"
 
     response = await handle_mcp_request(
         gateway.parts, KEY_OF_AGENT_FOR_ALICE, headers, raw_body
@@ -164,6 +167,27 @@ async def test_each_call_carries_the_credential_of_its_own_callers_grant() -> No
     ]
     for gateway_key in (KEY_OF_AGENT_FOR_ALICE, KEY_OF_AGENT_FOR_NOBODY):
         assert gateway_key not in repr(gateway.glossary.calls)
+
+
+async def test_one_agent_acting_for_two_people_calls_with_each_persons_credential() -> (
+    None
+):
+    gateway = MadeUpGateway()
+    headers, raw_body = mcp_request("tools/call", name="notes__get_note")
+
+    await handle_mcp_request(gateway.parts, KEY_OF_AGENT_FOR_ALICE, headers, raw_body)
+    await handle_mcp_request(gateway.parts, KEY_OF_AGENT_FOR_BOB, headers, raw_body)
+
+    assert [call.credential for call in gateway.notes.calls] == [
+        "notes-token-of-alice",
+        "notes-token-of-bob",
+    ]
+    assert [record.person for record in gateway.recorder.records] == [
+        "alice",
+        "alice",
+        "bob",
+        "bob",
+    ]
 
 
 @pytest.mark.parametrize(
