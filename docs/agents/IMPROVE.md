@@ -18,3 +18,6 @@ Run this after the review fixes and before the merge.
 ## Mistakes seen once
 
 Add one line per mistake at the end: the date and what went wrong.
+
+- 2026-12-04: a check added to one reader of a file (refusing `NaN` in the request body)
+  was not added to the other reader of the same kind of file.

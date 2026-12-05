@@ -26,7 +26,7 @@ Stage 1:
       Proof: rule 24, and rule 11 for the printed form of the settings.
 - [x] 3. Reading an MCP request: the version, the headers against the body, the
       JSON-RPC body. Proof: rule 22 on the function, and each refused body.
-- [ ] 4. The request handler with made-up parts: the key, the request check, the method
+- [x] 4. The request handler with made-up parts: the key, the request check, the method
       choice, `server/discover` and the last record. Proof: rules 1, 2 (one record), 3,
       15, 23 and 25.
 
@@ -88,5 +88,18 @@ Checked against the published specification on 2026-12-04, for the steps that us
 
 ## Notes for the next session
 
-Step 1 is done and merged. Steps 2 and 3 are built on the branch `build-steps-2-to-4`,
-with the workflow that runs `ai-code-review` on every pull request. Step 4 comes next.
+Steps 1 to 3 are merged. Step 4 is built on the branch `build-step-4`. Step 5 comes
+next, after the open question above is decided.
+
+- `GatewayParts` holds the four parts the handler uses so far: the caller directory, the
+  rate limiter, the recorder and the clock. Step 5 adds the access policy, the
+  credentials and the tool servers. Step 6 adds the approved tools and the tool list
+  cache.
+- In the handler `tools/call` and `tools/list` raise `NotImplementedError`. One test in
+  `tests/test_handle_mcp_request.py` holds that, and steps 5 and 6 replace it.
+- The handler returns the whole JSON-RPC response, with `jsonrpc`, `id` and `result`.
+- The `server/discover` result holds no `io.modelcontextprotocol/serverInfo`, which the
+  specification says a server should send. Step 8 or 10 can add it once the gateway's
+  version can be read at run time.
+- The errors table has no row for an error the gateway did not expect. Step 8 gives it
+  a status.

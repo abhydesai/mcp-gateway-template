@@ -16,9 +16,11 @@ out and where each would attach.
 
 The design is written and the build has started. The types, the errors, the loaders
 of the settings file and the approved tools file, and the function that reads and checks
-an MCP request are built. The gateway does not answer
-a request yet, and there is no server to start. `docs/SPEC.md` describes how the gateway
-will work, and `docs/work/build-the-gateway.md` lists the build steps.
+an MCP request are built. So is the request handler, which answers `server/discover` and
+writes a record of each request with a known key, and so far runs only in the tests. It
+does not list or call tools yet, and there is no server to start. `docs/SPEC.md`
+describes how the gateway will work, and `docs/work/build-the-gateway.md` lists the
+build steps.
 
 ## How it works
 
