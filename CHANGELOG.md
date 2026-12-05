@@ -68,3 +68,6 @@ the same day adds a number, as in `2026-12-04.1`.
 - The README says how to run the example, send a request and put your own server
   behind the gateway. `gateway.example.toml` and `.env.example` are the files to copy
   and start from.
+- `docs/agents/START.md` holds the steps an agent follows once to make a gateway
+  started from the template the person's own. The README's "Make it your own" section
+  says how to begin.
