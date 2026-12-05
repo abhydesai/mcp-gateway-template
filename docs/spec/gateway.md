@@ -88,14 +88,15 @@ credential_env = "GLOSSARY_READ_TOKEN"
 ```
 
 The gateway does not start with a settings file it cannot use: a file that is missing,
-cannot be read or is not valid TOML, a missing field, a field the gateway does not read,
-a value of the wrong kind, a number that is not above zero, a server name with a
-character outside the allowed ones, a repeated server name, two callers with the same
-agent and person, a `url` that does not start with `http://` or `https://` and name a
-host, a grant that names an unknown server, two grants of one caller on the same server,
-a `tools` list that is empty, a missing or empty environment variable, a key or
-credential with a space or a line break in it, two callers with the same key, or an
-approved tools file it cannot use. The error names the file or the entry.
+cannot be read or is not valid TOML, a missing field, a field the gateway does not read, a
+value of the wrong kind, a number that is not above zero, a server name with a character
+outside the allowed ones, a repeated server name, two callers with the same agent and
+person, a `url` that does not start with `http://` or `https://` and name a host, a `url`
+that holds a user name or a password, a grant that names an unknown server, two grants of
+one caller on the same server, a `tools` list that is empty, a missing or empty
+environment variable, a key or credential with a space or a line break in it, two callers
+with the same key, or an approved tools file it cannot use. The error names the file or
+the entry.
 
 A field the gateway does not read stops the start because a grant with no `tools` gives
 every tool of its server, so a misspelled `tools` would widen the grant if it were

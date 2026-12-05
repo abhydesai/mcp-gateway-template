@@ -239,6 +239,20 @@ def test_a_field_the_gateway_does_not_read_stops_the_start_with_the_field_named(
     assert entry in str(stopped.value)
 
 
+def test_a_server_url_that_holds_a_password_stops_the_start_and_is_not_shown(
+    tmp_path: Path,
+) -> None:
+    settings = USABLE_SETTINGS.replace(
+        "https://glossary.example/mcp", "https://reader:url-secret@glossary.example/mcp"
+    )
+
+    with pytest.raises(SettingsError) as stopped:
+        load_gateway_config(write_settings(tmp_path, settings), USABLE_ENVIRONMENT)
+
+    assert 'servers "glossary"' in str(stopped.value)
+    assert "url-secret" not in str(stopped.value)
+
+
 def test_a_repeated_server_name_stops_the_start_with_the_name_given(
     tmp_path: Path,
 ) -> None:

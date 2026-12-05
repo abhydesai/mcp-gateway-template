@@ -200,6 +200,12 @@ def _http_url(entry: Mapping[str, Any], name: str, where: str) -> str:
         raise SettingsError(
             f"{where}: `{name}` must start with http:// or https:// and name a host"
         )
+    # The settings file holds no secrets, and a URL is shown when the settings print.
+    if url.username is not None or url.password is not None:
+        raise SettingsError(
+            f"{where}: `{name}` must not hold a user name or a password. "
+            "Name the credential's environment variable in the grant."
+        )
     return value
 
 

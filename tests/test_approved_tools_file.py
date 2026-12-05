@@ -64,6 +64,11 @@ def test_a_file_that_is_not_utf_8_text_stops_the_start_with_the_file_named(
         ('{"notes": {"search_notes": {"description": "No name."}}}', '"search_notes"'),
         ('{"notes": {"search_notes": {"name": "get_note"}}}', '"search_notes"'),
         ('{"notes": {}, "notes": {}}', '"notes"'),
+        ('{"notes": {"get_note": {"name": "get_note", "maximum": NaN}}}', "NaN"),
+        (
+            '{"notes": {"get_note": {"name": "get_note", "maximum": Infinity}}}',
+            "Infinity",
+        ),
         (
             (
                 '{"notes": {"get_note": {"name": "get_note"},'

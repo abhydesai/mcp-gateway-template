@@ -15,7 +15,8 @@ once can make mistakes.
 pull request into `main`. It is copied unchanged from `ai-code-review`, and needs
 `OPENROUTER_API_KEY` and `ANTHROPIC_API_KEY` in the repo's Actions secrets. It posts one
 review that only comments, and sets a status named `AI code review` that is a success
-only when the gate passed. A draft pull request is skipped.
+only when the gate passed. A draft pull request and a pull request from a fork are
+skipped.
 
 Each commit pushed to an open pull request starts a paid review, so push when the change
 is complete and `npm run check` passes.

@@ -11,7 +11,7 @@ from mcp_gateway.gateway_errors import SettingsError
 ApprovedDefinitions = Mapping[str, Mapping[str, Mapping[str, object]]]
 
 
-class _RepeatedKeyError(ValueError):
+class _NotUsableJsonError(ValueError):
     pass
 
 
@@ -24,10 +24,14 @@ def load_approved_tools_file(path: Path) -> ApprovedDefinitions:
             f"{path}: the approved tools file is missing or cannot be read"
         ) from None
     try:
-        servers = json.loads(text, object_pairs_hook=_object_without_repeated_keys)
+        servers = json.loads(
+            text,
+            object_pairs_hook=_object_without_repeated_keys,
+            parse_constant=_refuse_constant,
+        )
     except json.JSONDecodeError as error:
         raise SettingsError(f"{path}: the file is not valid JSON: {error}") from None
-    except _RepeatedKeyError as error:
+    except _NotUsableJsonError as error:
         raise SettingsError(f"{path}: {error}") from None
     if not isinstance(servers, dict):
         raise SettingsError(f"{path}: the file must hold an object with a key per server")
@@ -51,6 +55,12 @@ def _object_without_repeated_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any
     loaded: dict[str, Any] = {}
     for key, value in pairs:
         if key in loaded:
-            raise _RepeatedKeyError(f'the key "{key}" is repeated in one object')
+            raise _NotUsableJsonError(f'the key "{key}" is repeated in one object')
         loaded[key] = value
     return loaded
+
+
+def _refuse_constant(constant: str) -> None:
+    # `json` reads NaN and Infinity, which are not JSON. A definition that holds NaN
+    # equals no definition a server lists, so its tool would be withheld with no reason.
+    raise _NotUsableJsonError(f"{constant} is not a JSON value")
