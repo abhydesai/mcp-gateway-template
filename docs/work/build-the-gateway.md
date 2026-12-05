@@ -1,6 +1,6 @@
 # Build the gateway
 
-Status: planned
+Status: in progress
 
 ## What and why
 
@@ -19,7 +19,7 @@ the end of each stage.
 
 Stage 1:
 
-- [ ] 1. The checks, the hooks and the CI workflow for the Python half, as
+- [x] 1. The checks, the hooks and the CI workflow for the Python half, as
       `docs/agents/CHECKS.md` describes. Proof: `npm run check` passes locally and the
       `check` job passes on GitHub.
 - [ ] 2. The types, the errors, the settings loader and the approved tools file loader.
@@ -70,4 +70,5 @@ Stage 4:
 
 ## Notes for the next session
 
-Nothing is built.
+Step 1 is done and merged. No gateway code is written. Step 2 comes next, on a new
+branch.

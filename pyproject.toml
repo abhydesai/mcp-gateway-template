@@ -1,0 +1,25 @@
+[project]
+name = "mcp-gateway-template"
+version = "0.1.0"
+description = "A small MCP gateway to start from."
+requires-python = ">=3.12"
+readme = "README.md"
+license = "MIT"
+dependencies = []
+
+[dependency-groups]
+dev = ["lefthook", "pytest", "pytest-cov", "ruff", "ty"]
+
+[tool.ruff]
+line-length = 90
+
+[tool.ruff.lint]
+extend-select = ["C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--cov=mcp_gateway --cov-report=term-missing --cov-fail-under=80"
