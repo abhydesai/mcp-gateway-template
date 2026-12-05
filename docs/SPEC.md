@@ -77,10 +77,12 @@ Built:
 - The two example servers, in `examples/notes_server.py` and
   `examples/glossary_server.py`, with `examples/gateway.toml` and
   `examples/approved_tools.json`, which put both behind the gateway.
+- The files a user copies to start: `gateway.example.toml`, the settings for one
+  server and one caller of their own, and `.env.example`, the names of the variables
+  that file and the example read.
 
-Not built yet: the files a user copies to start (`gateway.example.toml` and
-`.env.example`).
-`docs/work/build-the-gateway.md` lists the build steps.
+The whole spec is built. The README says how to run the example and how to put a
+server behind the gateway.
 
 ## How it works
 
@@ -189,6 +191,7 @@ The types, the swap points, the settings file, the errors and the rules are in
 | Records that can be queried, and records that hold arguments or results | A new implementation of `CallRecorder` |
 | Metrics and tracing | Middleware where the app is created |
 | Settings and approvals reloaded without a restart | Where the settings are loaded at startup |
+| The gateway's name and version, as `clientInfo` on a request to a server and `serverInfo` in the `server/discover` answer | The server client and the `server/discover` answer, once the package's version can be read at run time |
 | A container, TLS and deployment | Outside the package, around the command that starts the server |
 
 ## Areas

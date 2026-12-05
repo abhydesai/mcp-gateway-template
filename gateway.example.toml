@@ -1,0 +1,31 @@
+# The settings of the gateway. Copy this file to `gateway.toml` and change it.
+# It holds no secrets: each key and credential is read from the environment variable
+# named here. `docs/spec/gateway.md` describes every setting.
+
+# The definitions of the approved tools. The path is relative to this file. Start
+# with a file that holds `{}`, then run the approval command for each server.
+approved_tools_file = "approved_tools.json"
+
+[rate_limit]
+burst = 20          # requests a caller may send at once
+per_second = 2.0    # requests given back to a caller each second
+
+# A server is an MCP server that speaks revision 2026-07-28 over Streamable HTTP.
+[[servers]]
+name = "your-server"  # lower-case letters, digits and "-"
+url = "https://your-server.example/mcp"
+timeout_seconds = 30  # how long the server has to answer a list read or a call
+
+# A caller is an agent and, optionally, the person it acts for. Each caller has its
+# own gateway key. The same agent acting for another person is another caller.
+[[callers]]
+agent = "your-agent"
+acts_for = "your-person"  # leave out for an agent that acts for nobody
+key_env = "YOUR_AGENT_GATEWAY_KEY"
+
+# A grant gives the caller tools of one server. The gateway reaches the server with
+# the credential named here, so the server decides which data this caller gets.
+[[callers.grants]]
+server = "your-server"
+tools = ["a_tool_of_your_server"]  # leave out to grant every tool of the server
+credential_env = "YOUR_SERVER_TOKEN"

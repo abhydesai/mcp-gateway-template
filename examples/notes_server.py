@@ -66,6 +66,8 @@ GET_NOTE = {
 
 def create_notes_app(environment: Mapping[str, str]) -> Starlette:
     """Build the notes server, with each owner's credential read from `environment`."""
+    # Left out on purpose: a check that the owners' credentials differ. With the same
+    # credential in both variables, both people get the notes of one owner.
     owner_of_credential = {
         credential_in(environment, variable): owner
         for owner, variable in VARIABLE_OF_EACH_OWNER.items()

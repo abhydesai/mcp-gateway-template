@@ -42,11 +42,18 @@ def create_mcp_server_app(
     async def mcp(request: Request) -> JSONResponse:
         who = who_holds.get(_bearer_credential(request))
         if who is None:
-            return _error(401, INVALID_REQUEST, "The credential is missing or unknown.")
+            refusal = _error(
+                401, INVALID_REQUEST, "The credential is missing or unknown."
+            )
+            refusal.headers["WWW-Authenticate"] = "Bearer"
+            return refusal
         try:
             asked = read_mcp_request(request.headers, await request.body())
         except GatewayError as error:
-            return _error(error.status, error.code, error.message, error.request_id)
+            # `data` holds the versions of a wrong-version error.
+            return _error(
+                error.status, error.code, error.message, error.request_id, error.data
+            )
         if asked.method == "tools/list":
             result: dict[str, object] = {
                 "resultType": "complete",
@@ -90,9 +97,15 @@ def _result_of_a_call(
 
 
 def _error(
-    status: int, code: int, message: str, request_id: str | int | None = None
+    status: int,
+    code: int,
+    message: str,
+    request_id: str | int | None = None,
+    data: Mapping[str, object] | None = None,
 ) -> JSONResponse:
-    error = {"code": code, "message": message}
+    error: dict[str, object] = {"code": code, "message": message}
+    if data is not None:
+        error["data"] = data
     return JSONResponse(
         {"jsonrpc": "2.0", "id": request_id, "error": error}, status_code=status
     )
@@ -102,7 +115,7 @@ def text_argument(arguments: Mapping[str, object], name: str) -> str:
     """Return the argument that must be text, or fail the call."""
     value = arguments.get(name)
     if not isinstance(value, str) or not value:
-        raise ToolCallFailedError(f"`{name}` must be text.")
+        raise ToolCallFailedError(f"`{name}` must be text that is not empty.")
     return value
 
 
