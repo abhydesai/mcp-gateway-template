@@ -12,12 +12,18 @@ async def answer_in_time[Answer](server: ToolServer, answer: Awaitable[Answer]) 
     # The limit is set here and not in a server client, so it holds for any
     # implementation of `ToolServer`. Each wait gets the full limit: the list read of
     # a call's approval check does not shorten the time the call has.
+    #
+    # Left out on purpose: a `ToolServer` that does not keep to its protocol. One that
+    # holds the event loop past the limit, or catches the limit's cancellation and
+    # then returns, has its result returned. The gateway does not guard against the
+    # ways an implementation could break its protocol.
     deadline = asyncio.timeout(server.timeout_seconds)
     try:
         async with deadline:
             return await answer
-    except TimeoutError:
-        # A TimeoutError the server raised itself is a fault in it, not this limit.
+    except Exception:
+        # Once the limit has passed, whatever the wait raised counts as the timeout.
+        # Before it, a TimeoutError the server raised itself is a fault in it.
         if not deadline.expired():
             raise
         raise ServerTimeoutError("The server did not answer in time.") from None

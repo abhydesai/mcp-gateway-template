@@ -269,7 +269,11 @@ async def _write_last_record(
     # The write runs as a task of its own, so cancelling the request does not stop it.
     # It is started once: a request cancelled during it keeps the record being written
     # and gets no second one.
-    write = asyncio.ensure_future(_write_or_log(parts, so_far, outcome))
+    #
+    # Left out on purpose: a `CallRecorder` that does not keep to its protocol. One
+    # that never returns holds its request, and one that raises `CancelledError`
+    # itself ends the request as cancelled.
+    write = asyncio.create_task(_write_or_log(parts, so_far, outcome))
     cancelled = False
     while not write.done():
         try:

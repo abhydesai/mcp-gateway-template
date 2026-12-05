@@ -19,8 +19,6 @@ from tests.made_up_parts import (
     mcp_request,
 )
 
-A_CALL = ("tools/call", 7)
-
 
 @dataclass
 class ToolServerThatMayNotAnswer(MadeUpToolServer):
@@ -160,6 +158,36 @@ async def test_a_call_and_the_list_read_of_its_approval_check_each_get_the_limit
 
     assert response["result"] == A_COMPLETE_RESULT.body
     assert (len(notes.listed_with), len(notes.calls)) == (1, 1)
+
+
+@dataclass
+class ToolServerWhoseCleanupFails(MadeUpToolServer):
+    async def call_tool(
+        self,
+        tool_name: str,
+        params: Mapping[str, object],
+        param_headers: Mapping[str, str],
+        credential: str | None,
+    ) -> ToolCallResult:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            raise OSError("the made-up connection could not be closed")
+
+
+async def test_an_error_a_server_raises_after_its_time_limit_counts_as_the_timeout() -> (
+    None
+):
+    gateway = MadeUpGateway(notes=ToolServerWhoseCleanupFails(timeout_seconds=0.001))
+
+    with pytest.raises(ServerTimeoutError):
+        await handle_mcp_request(
+            gateway.parts,
+            KEY_OF_AGENT_FOR_ALICE,
+            *mcp_request("tools/call", name="notes__get_note"),
+        )
+
+    assert gateway.recorder.records[-1].outcome == "server_timeout"
 
 
 async def test_a_timeout_error_a_server_raises_itself_is_not_the_time_limit() -> None:

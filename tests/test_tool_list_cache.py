@@ -83,3 +83,15 @@ def test_a_later_list_of_one_server_leaves_the_list_of_another_server_kept() -> 
     cache.put("notes", AGENT_FOR_BOB, of_notes, now=1001.0)
 
     assert cache.get("glossary", AGENT_FOR_BOB, now=1002.0) is of_glossary
+
+
+def test_a_list_for_one_caller_leaves_the_list_of_another_caller_kept() -> None:
+    cache = ToolListCache()
+    of_bob = a_list("get_note", seconds_to_live=30, same_for_every_caller=False)
+    of_alice = a_list("search_notes", seconds_to_live=30, same_for_every_caller=False)
+
+    cache.put("notes", AGENT_FOR_BOB, of_bob, now=1000.0)
+    cache.put("notes", AGENT_FOR_ALICE, of_alice, now=1001.0)
+
+    assert cache.get("notes", AGENT_FOR_BOB, now=1002.0) is of_bob
+    assert cache.get("notes", AGENT_FOR_ALICE, now=1002.0) is of_alice

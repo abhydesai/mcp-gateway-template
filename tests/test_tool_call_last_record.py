@@ -200,3 +200,29 @@ async def test_a_call_cancelled_twice_still_gets_its_cancelled_record() -> None:
 
     assert [record.outcome for record in recorder.records] == ["allowed", "cancelled"]
     assert recorder.writes_started == ["cancelled"]
+
+
+async def test_a_call_cancelled_twice_in_one_write_waits_for_that_record() -> None:
+    recorder = RecorderThatPausesInALastRecord()
+    gateway = MadeUpGateway(recorder=recorder)
+    call = asyncio.create_task(
+        handle_mcp_request(
+            gateway.parts,
+            KEY_OF_AGENT_FOR_ALICE,
+            *mcp_request("tools/call", name="notes__get_note"),
+        )
+    )
+    await recorder.writing.wait()
+
+    call.cancel()
+    await asyncio.sleep(0)
+    call.cancel()
+    await asyncio.sleep(0)
+    still_waiting = not call.done()
+    recorder.may_finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await call
+
+    assert still_waiting
+    assert [record.outcome for record in recorder.records] == ["allowed", "ok"]
+    assert recorder.writes_started == ["ok"]

@@ -93,6 +93,10 @@ next.
 - `answer_in_time` in `mcp_gateway/server_time_limit.py` holds one wait on a server
   to the `timeout_seconds` its `ToolServer` gives. The server client of step 9 takes
   its `timeout_seconds` from the server's entry in the settings.
+- A request cancelled while its last record is written waits for the write, in
+  `_write_last_record`. Step 8 checks this under the endpoint: if Starlette cancels a
+  request again on each pass of the loop, the wait would keep the loop busy until the
+  recorder returns. Letting the write finish in the background avoids that.
 - `TokenBucketRateLimiter` takes `burst`, `per_second` and the clock. The wiring of
   step 10 builds it from the `rate_limit` section of the settings.
 - A made-up tool server in `tests/made_up_parts.py` that a test gives no tools lists

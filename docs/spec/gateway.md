@@ -218,7 +218,9 @@ class CallRecord:
 
 Each is a `typing.Protocol` with one built implementation. The request handler depends
 only on the protocols. One wiring function names the built implementations, so swapping
-one is a change in that function.
+one is a change in that function. The handler trusts an implementation to do what its
+protocol says: to return or raise an error, and to let a cancellation through. It does
+not guard against one that does otherwise.
 
 ```python
 class CallerDirectory(Protocol):
@@ -373,7 +375,8 @@ checked. `read_mcp_request` is also what the example servers read a request with
   each call to the server's `timeout_seconds`, which every `ToolServer` gives. The
   list read of a call's approval check and the call each get the full limit. A call
   that runs out of time gets 504 with the outcome `server_timeout`, after its
-  `allowed` record. A call whose list read runs out of time gets the same answer, is
+  `allowed` record. An error the server raises after the limit has passed counts as
+  the timeout. A call whose list read runs out of time gets the same answer, is
   not sent and has no `allowed` record.
 - Server failures. A timeout, a connection failure, a status of 401, 403, 429 or 5xx, or
   a reply the client cannot read is a failed server. A call is sent once: it is not
