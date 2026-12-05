@@ -12,12 +12,17 @@ JSON object. `GET` and `DELETE` on `/mcp` get 405.
 | Part of the request | Rule |
 |---|---|
 | `Authorization` | `Bearer <gateway key>`. Any other form is refused like a missing key |
-| `MCP-Protocol-Version` | `2026-07-28` |
+| `MCP-Protocol-Version` | `2026-07-28`, equal to the version in `params._meta` |
 | `Mcp-Method` | Equal to `method` in the body |
-| `Mcp-Name` | On `tools/call`, equal to `params.name` in the body |
+| `Mcp-Name` | On `tools/call`, equal to `params.name` in the body, as plain text |
+| `id` | A string or a whole number |
 | `method` | `server/discover`, `tools/list` or `tools/call` |
 | `params._meta` | Holds `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` |
 | `params.name` | On `tools/call`, a tool name as the gateway lists it |
+
+The specification lets a client send a name that is not plain ASCII in `Mcp-Name` in a
+base64 form. The gateway does not read that form, because every tool name it serves is
+plain ASCII. A body that holds several requests, or a request with no `id`, is refused.
 
 The answers:
 
@@ -61,33 +66,44 @@ timeout_seconds = 30
 agent = "support-agent"
 acts_for = "alice"  # the person; left out for an agent that acts for nobody
 key_env = "SUPPORT_AGENT_FOR_ALICE_GATEWAY_KEY"
-grants = [
-  # Named tools only, under alice's own credential on the notes server.
-  { server = "notes", tools = ["search_notes", "get_note"],
-    credential_env = "NOTES_TOKEN_ALICE" },
-  # Every tool of the server.
-  { server = "glossary", credential_env = "GLOSSARY_READ_TOKEN" },
-]
+
+# Named tools only, under alice's own credential on the notes server.
+[[callers.grants]]
+server = "notes"
+tools = ["search_notes", "get_note"]
+credential_env = "NOTES_TOKEN_ALICE"
+
+# Every tool of the server.
+[[callers.grants]]
+server = "glossary"
+credential_env = "GLOSSARY_READ_TOKEN"
 
 [[callers]]
 agent = "report-agent"
 key_env = "REPORT_AGENT_GATEWAY_KEY"
-grants = [
-  { server = "glossary", credential_env = "GLOSSARY_READ_TOKEN" },
-]
+
+[[callers.grants]]
+server = "glossary"
+credential_env = "GLOSSARY_READ_TOKEN"
 ```
 
 The gateway does not start with a settings file it cannot use: a file that is missing,
-cannot be read or is not valid TOML, a missing field, a value of the wrong kind, a number
-that is not above zero, a server name with a character outside the allowed ones, a
-repeated server name, two callers with the same agent and person, a `url` that does not
-start with `http://` or `https://` and name a host, a grant that names an unknown server,
-two grants of one caller on the same server, a `tools` list that is empty, a missing or
-empty environment variable, a key or credential with a space or a line break in it, two
-callers with the same key, or an approved tools file it cannot use. The error names the
-file or the entry.
+cannot be read or is not valid TOML, a missing field, a field the gateway does not read, a
+value of the wrong kind, a number that is not above zero, a server name with a character
+outside the allowed ones, a repeated server name, two callers with the same agent and
+person, a `url` that does not start with `http://` or `https://` and name a host, a `url`
+that holds a user name or a password, a grant that names an unknown server, two grants of
+one caller on the same server, a `tools` list that is empty, a missing or empty
+environment variable, a key or credential with a space or a line break in it, two callers
+with the same key, or an approved tools file it cannot use. The error names the file or
+the entry.
 
-A grant with no `credential_env` reaches the server with no `Authorization` header.
+A field the gateway does not read stops the start because a grant with no `tools` gives
+every tool of its server, so a misspelled `tools` would widen the grant if it were
+skipped.
+
+A grant with no `credential_env` reaches the server with no `Authorization` header. A
+caller with no grants is allowed, and gets an empty tool list.
 
 ## The approved tools file
 
@@ -105,6 +121,11 @@ server listed it when it was approved:
   }
 }
 ```
+
+The gateway does not start with an approved tools file it cannot use: a file that is
+missing, cannot be read or is not valid JSON, a key repeated in one object, a server
+whose entry is not an object, or a tool whose entry is not a definition with a `name`
+equal to its key.
 
 The command that writes it:
 
@@ -351,8 +372,10 @@ a stack trace.
 | Cause | Status | JSON-RPC `code` |
 |---|---|---|
 | Missing or unknown gateway key | 401 | -32600 |
-| A body that is not one JSON-RPC request, or a missing `_meta` field | 400 | -32602 |
-| A missing or unsupported `MCP-Protocol-Version` | 400 | -32022 |
+| A body that is not valid JSON | 400 | -32700 |
+| A body that is JSON and is not one JSON-RPC request | 400 | -32600 |
+| `params` without the `_meta` fields, or a tool call without a name | 400 | -32602 |
+| An `MCP-Protocol-Version` other than `2026-07-28` | 400 | -32022 |
 | A header that is missing or disagrees with the body | 400 | -32020 |
 | A method the gateway does not answer | 404 | -32601 |
 | A tool that does not exist, has no grant or is not approved | 400 | -32602 |
@@ -363,8 +386,17 @@ a stack trace.
 | A path the gateway does not serve | 404 | -32601 |
 | A method the path does not take | 405 | -32601 |
 
-The status for an unknown tool and the statuses for the gateway's own refusals are to be
-checked against the published specification before the endpoint is built.
+The error for an unsupported version also holds `data`, with the versions the gateway
+supports and the one the caller asked for, as the specification gives it:
+`{"supported": ["2026-07-28"], "requested": "..."}`.
+
+These rows were checked against the published specification. It fixes the status and the
+code for a wrong version, a header that is missing or disagrees, a missing `_meta` field
+and an unknown method. It gives the code and no status for a body that is not valid
+JSON, a body that is not a request and an unknown tool, and 400 is the gateway's choice
+for them. It gives 401 for a missing or wrong token and no JSON-RPC body, so that code
+is the gateway's choice, and so are the status and the code of the rate limit, the
+record and the server failures.
 
 ## The example servers
 

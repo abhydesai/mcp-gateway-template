@@ -170,3 +170,11 @@ built.
 - Why: `main` gets the checks and the CI early, each review reads a small change, and a
   defect is found before later steps are built on it.
 - Rejected or not built: one review and one pull request after the last build step.
+
+### 2026-12-04: `ai-code-review` runs from a workflow on each pull request into `main`
+
+- Why: each stage's pull request is reviewed without a run started by hand, and the
+  result is on the pull request as a review and a status. A draft and a pull request
+  from a fork are skipped.
+- Rejected or not built: only the run by hand from a local checkout. It stays available
+  for a change whose pull request is not open yet.
