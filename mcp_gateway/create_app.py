@@ -8,6 +8,7 @@ from starlette.datastructures import Headers
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+from starlette.types import Lifespan
 
 from mcp_gateway.error_without_its_text import without_its_text
 from mcp_gateway.gateway_errors import (
@@ -37,8 +38,14 @@ MESSAGE_OF_A_SERVER_ERROR: dict[type[GatewayError], str] = {
 HEADERS_CHECKED_AGAINST_THE_BODY = ("mcp-protocol-version", "mcp-method", "mcp-name")
 
 
-def create_app(parts: GatewayParts) -> Starlette:
-    """Build the app that serves the gateway's two endpoints over the given parts."""
+def create_app(
+    parts: GatewayParts, lifespan: Lifespan[Starlette] | None = None
+) -> Starlette:
+    """Build the app that serves the gateway's two endpoints over the given parts.
+
+    `lifespan` runs around the life of the app, for whoever built the parts to close
+    what they hold.
+    """
 
     async def mcp(request: Request) -> JSONResponse:
         # Not handled: a limit on the size of the body. The whole body is read before
@@ -88,6 +95,7 @@ def create_app(parts: GatewayParts) -> Starlette:
             Route("/healthz", healthz, methods=["GET"]),
         ],
         exception_handlers={404: not_found, 405: method_not_allowed},
+        lifespan=lifespan,
     )
     # `/mcp/` is a path the gateway does not serve. Starlette would answer it with a
     # redirect to `/mcp`, and the errors table gives it the 404 above.

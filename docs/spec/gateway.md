@@ -52,6 +52,12 @@ server and writes no record.
 variable that the file names. The path of the file comes from `GATEWAY_CONFIG` and
 defaults to `./gateway.toml`.
 
+The gateway is started with Uvicorn, which builds the app from the settings:
+
+```sh
+uv run uvicorn --factory mcp_gateway.gateway_from_settings:create_app_from_environment
+```
+
 ```toml
 approved_tools_file = "approved_tools.json"  # relative to this file
 
@@ -283,7 +289,7 @@ class Clock(Protocol):
 | `ApprovedTools` | The approved tools file, read at startup |
 | `ToolServer` | One client for a server that speaks revision 2026-07-28 over Streamable HTTP, on `httpx` |
 | `RateLimiter` | A token bucket per caller, in memory |
-| `CallRecorder` | One JSON line per record through Python's logger |
+| `CallRecorder` | One JSON line per record through Python's logger `mcp_gateway.call_records`, at INFO |
 | `Clock` | The machine's monotonic clock and its time of day |
 
 The tests use a made-up tool server whose tools and results are fixed by a test and which
@@ -308,7 +314,12 @@ async def handle_mcp_request(
     headers: Mapping[str, str],
     raw_body: bytes,
 ) -> Mapping[str, object]: ...
-def create_app(parts: GatewayParts) -> Starlette: ...
+def http_client_for_servers(
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.AsyncClient: ...
+def create_app(
+    parts: GatewayParts, lifespan: Lifespan[Starlette] | None = None
+) -> Starlette: ...
 def create_app_from_environment() -> Starlette: ...
 async def approve_tools(
     config: GatewayConfig, server_name: str, caller: Caller, file: Path
@@ -319,6 +330,14 @@ async def approve_tools(
 implementation of each other swap point. The request handler takes the body as bytes and
 reads it after it has found the caller, so an unknown key is refused before the body is
 checked. `read_mcp_request` is also what the example servers read a request with.
+
+`build_gateway_parts` is the wiring function. Every server is reached with the one
+client of `http_client_for_servers`, which stores no cookies, so a cookie a server
+sets on one caller's request is not sent with another caller's.
+`create_app_from_environment` loads the settings, builds the parts and the app, and
+closes the client when the app stops. It lets the loggers under `mcp_gateway` through
+at INFO, the level of the records, and adds a handler to standard error when the
+process has set up no logging of its own.
 
 ## How each step decides
 
@@ -414,7 +433,10 @@ checked. `read_mcp_request` is also what the example servers read a request with
   up, is recorded as `cancelled`. If it was a call, its server may already have acted.
   The write of a last record is finished even if the request is cancelled during it,
   and that record stays the request's last one.
-  A record never holds arguments, a result, a key or a credential.
+  A record never holds arguments, a result, a key or a credential. The built
+  recorder writes to Python's logger, which does not raise when a line cannot be
+  written, so it never refuses a call. A recorder that must not lose a record is
+  another implementation of `CallRecorder`.
 
 ## Errors
 

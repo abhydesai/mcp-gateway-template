@@ -273,3 +273,22 @@ built.
   the outcome `server_error`.
 - Rejected or not built: 502, the status of a failed server, which a caller's code
   may send again.
+
+### 2026-12-05: the gateway is started with Uvicorn, and the package has no command of its own
+
+- Why: `uv run uvicorn --factory
+  mcp_gateway.gateway_from_settings:create_app_from_environment` starts the gateway,
+  and the host, the port and the number of workers are Uvicorn's own options, so the
+  package repeats none of them.
+- Rejected or not built: a `mcp-gateway` command that reads the host and the port and
+  starts Uvicorn itself.
+
+### 2026-12-05: the built recorder logs each record and never refuses a call
+
+- Why: the built recorder writes one JSON line per record through Python's logger
+  `mcp_gateway.call_records`. Python's logging does not raise when a handler fails,
+  so a log that cannot be written loses the record and the call still goes through.
+  A template that needs no store to run is worth that. A recorder that must not lose
+  a record is swapped in, writes to its store and raises.
+- Rejected or not built: a built recorder that writes to a file or a database and
+  refuses the call when the write fails.

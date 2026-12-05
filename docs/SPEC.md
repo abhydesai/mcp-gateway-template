@@ -39,8 +39,8 @@ Built:
   gateway cannot use.
 - Reading an MCP request, in `mcp_gateway/read_mcp_request.py`: the JSON-RPC body, the
   protocol version and the headers checked against the body.
-- The swap points, in `mcp_gateway/swap_points.py`, as protocols. `RateLimiter` and
-  `ToolServer` have their built implementations so far.
+- The swap points, in `mcp_gateway/swap_points.py`, as protocols. Each has its built
+  implementation.
 - The request handler, in `mcp_gateway/handle_mcp_request.py`: the key, the request
   check, the rate limit, the method choice, the `server/discover` answer and the last
   record. It runs in the tests on made-up parts.
@@ -64,11 +64,17 @@ Built:
   `httpx`. It sends a list read and a call as one POST each, reads a plain reply and
   a streamed one, follows the pages of a list and raises an error for each server
   failure. It runs in the tests on a made-up transport.
+- The callers, the grants, the credentials and the approved tools as the settings
+  give them, in `mcp_gateway/parts_from_settings.py`, the recorder, in
+  `mcp_gateway/logged_call_recorder.py`, and the clock, in
+  `mcp_gateway/system_clock.py`.
+- The wiring, in `mcp_gateway/gateway_from_settings.py`: `build_gateway_parts` names
+  the built implementation of each swap point, and `create_app_from_environment`
+  builds the app from the settings file, for Uvicorn to start.
 
-Not built yet: everything else on this page. The built implementations of the other
-swap points and the wiring from a settings file do not exist, so there is no server
-to start. `docs/work/build-the-gateway.md` lists the
-build steps.
+Not built yet: the approval command, the two example servers with their settings, and
+the files a user copies to start (`gateway.example.toml` and `.env.example`).
+`docs/work/build-the-gateway.md` lists the build steps.
 
 ## How it works
 
