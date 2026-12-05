@@ -194,6 +194,27 @@ async def test_the_record_holds_how_long_the_request_took_in_milliseconds() -> N
     assert record.duration_ms == 250
 
 
+@dataclass
+class CallerDirectoryThatTakesTime:
+    clock: SettableClock
+    seconds: float
+
+    async def find_caller(self, gateway_key: str) -> Caller | None:
+        self.clock.time += self.seconds
+        return AGENT_FOR_ALICE
+
+
+async def test_the_time_a_request_took_counts_the_search_for_its_caller() -> None:
+    gateway = MadeUpGateway()
+    slow = CallerDirectoryThatTakesTime(gateway.clock, seconds=0.5)
+    parts = replace(gateway.parts, callers=slow)
+
+    await handle_mcp_request(parts, KEY_OF_AGENT_FOR_ALICE, *mcp_request())
+
+    [record] = gateway.recorder.records
+    assert record.duration_ms == 500
+
+
 class RateLimiterThatBreaks:
     async def allow(self, caller: Caller) -> bool:
         raise RuntimeError("the made-up rate limiter was told to break")

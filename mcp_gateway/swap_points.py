@@ -16,37 +16,55 @@ from mcp_gateway.gateway_types import (
 
 
 class CallerDirectory(Protocol):
-    async def find_caller(self, gateway_key: str) -> Caller | None: ...
+    async def find_caller(self, gateway_key: str) -> Caller | None:
+        """Return the caller the key belongs to, or None for a key nobody has."""
+        ...
 
 
 class AccessPolicy(Protocol):
-    async def grants_of(self, caller: Caller) -> tuple[Grant, ...]: ...
-    async def may_call(self, caller: Caller, tool: ToolName) -> bool: ...
+    async def grants_of(self, caller: Caller) -> tuple[Grant, ...]:
+        """Return the caller's grants, one per server at most."""
+        ...
+
+    async def may_call(self, caller: Caller, tool: ToolName) -> bool:
+        """Say whether a grant of the caller covers the tool."""
+        ...
 
 
 class ServerCredentials(Protocol):
-    async def credential_for(self, caller: Caller, server_name: str) -> str | None: ...
+    async def credential_for(self, caller: Caller, server_name: str) -> str | None:
+        """Return the caller's credential on the server, or None to send none."""
+        ...
 
 
 class ApprovedTools(Protocol):
-    async def approved_definition(
-        self, tool: ToolName
-    ) -> Mapping[str, object] | None: ...
+    async def approved_definition(self, tool: ToolName) -> Mapping[str, object] | None:
+        """Return the approved definition of the tool, or None if it has none."""
+        ...
 
 
 class ToolServer(Protocol):
-    async def list_tools(self, credential: str | None) -> ToolList: ...
+    async def list_tools(self, credential: str | None) -> ToolList:
+        """Return every tool the server lists for the credential, all pages read."""
+        ...
+
     async def call_tool(
         self, tool_name: str, params: Mapping[str, object], credential: str | None
-    ) -> ToolCallResult: ...
+    ) -> ToolCallResult:
+        """Send one call to the server and return its result as it came."""
+        ...
 
 
 class RateLimiter(Protocol):
-    async def allow(self, caller: Caller) -> bool: ...
+    async def allow(self, caller: Caller) -> bool:
+        """Take one request from the caller's limit, or return False if none is left."""
+        ...
 
 
 class CallRecorder(Protocol):
-    async def record(self, call: CallRecord) -> None: ...
+    async def record(self, call: CallRecord) -> None:
+        """Write the record, or raise if it cannot be written."""
+        ...
 
 
 class Clock(Protocol):

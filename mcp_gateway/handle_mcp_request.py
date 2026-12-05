@@ -37,16 +37,18 @@ async def handle_mcp_request(
     raw_body: bytes,
 ) -> Mapping[str, object]:
     """Answer one request, and write one record of how it ended if its caller is known."""
+    started = parts.clock.now()
     # The key comes first: a request with no known key is refused before its body is
     # read, reaches no other part and writes no record.
     caller = await parts.callers.find_caller(gateway_key) if gateway_key else None
     if caller is None:
         raise InvalidGatewayKeyError("The gateway key is missing or unknown.")
 
-    started = parts.clock.now()
     record_id = uuid.uuid4().hex
     request: McpRequest | None = None
     try:
+        # The request check comes before the rate limit, so a request it refuses takes
+        # nothing from the caller's limit.
         request = read_mcp_request(headers, raw_body)
         if not await parts.rate_limiter.allow(caller):
             raise RateLimitedError("The caller is over its rate limit.")

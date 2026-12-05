@@ -354,8 +354,9 @@ checked. `read_mcp_request` is also what the example servers read a request with
   the server is passed back to the caller with the server's code and the gateway's own
   message.
 - Rate limit. A caller's bucket starts full at `burst` and gains `per_second` requests
-  for each second on the clock, up to `burst`. Every request with a known key takes one,
-  also one that is then refused.
+  for each second on the clock, up to `burst`. Every request with a known key that
+  passes the request check takes one, also one that is then refused, such as a request
+  for a method the gateway does not answer. A request the check refuses takes none.
 - Records. A call that passes the checks writes a record with the outcome `allowed`
   before the server is reached. If that record cannot be written, the caller gets an
   error and the server is not reached, so no tool call happens without a trace. Every
