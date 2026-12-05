@@ -63,3 +63,8 @@ the same day adds a number, as in `2026-12-04.1`.
   have an owner, and a glossary server that is the same for every caller.
   `examples/gateway.toml` and `examples/approved_tools.json` put both behind the
   gateway with three callers.
+- An example server's 401 carries `WWW-Authenticate: Bearer`, and its answer to a
+  wrong protocol version names the supported and the requested versions.
+- The README says how to run the example, send a request and put your own server
+  behind the gateway. `gateway.example.toml` and `.env.example` are the files to copy
+  and start from.

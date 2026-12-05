@@ -58,7 +58,7 @@ Stage 4:
 - [x] 12. The two example servers, `examples/gateway.toml` and
       `examples/approved_tools.json`. Proof: rule 28, with the gateway and both servers
       called in process.
-- [ ] 13. The README, `gateway.example.toml`, `.env.example`, and the example run by
+- [x] 13. The README, `gateway.example.toml`, `.env.example`, and the example run by
       hand: the three processes started, then a list and a call sent as each of the
       three callers.
 
@@ -104,8 +104,14 @@ Checked on 2026-12-05, for the server client:
 
 ## Notes for the next session
 
-Steps 1 to 11 are merged. Step 12 is built on the branch `build-step-12`. Step 13
-comes next.
+Steps 1 to 12 are merged. Step 13 is built on the branch `build-step-13`. It is the
+last step. The first version is cut after it.
+
+- The example was run by hand on 2026-12-05 with the README's commands: the notes
+  server on port 8101, the glossary server on port 8102 and the gateway on port 8000,
+  then a list and a call with each of the three gateway keys. The table in the
+  README's "Send a request" section holds what came back. The steps of "Put your own
+  server behind the gateway" were run against the notes server.
 
 - Each example server starts with `uv run uvicorn --factory
   examples.notes_server:create_app_from_environment --port 8101` (and

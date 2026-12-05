@@ -77,10 +77,12 @@ Built:
 - The two example servers, in `examples/notes_server.py` and
   `examples/glossary_server.py`, with `examples/gateway.toml` and
   `examples/approved_tools.json`, which put both behind the gateway.
+- The files a user copies to start: `gateway.example.toml`, the settings for one
+  server and one caller of their own, and `.env.example`, the names of the variables
+  that file and the example read.
 
-Not built yet: the files a user copies to start (`gateway.example.toml` and
-`.env.example`).
-`docs/work/build-the-gateway.md` lists the build steps.
+Every build step in `docs/work/build-the-gateway.md` is built. The README says how to
+run the example and how to put a server behind the gateway.
 
 ## How it works
 
