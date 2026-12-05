@@ -32,6 +32,7 @@ from mcp_gateway.gateway_types import (
     ToolName,
 )
 from mcp_gateway.read_mcp_request import PROTOCOL_VERSION, McpRequest, read_mcp_request
+from mcp_gateway.server_time_limit import answer_in_time
 from mcp_gateway.swap_points import GatewayParts
 
 logger = logging.getLogger(__name__)
@@ -101,7 +102,9 @@ async def handle_mcp_request(
         raise
     except asyncio.CancelledError:
         # A cancelled call may already have reached its server, so it still gets its
-        # last record. `CancelledError` is not an `Exception`.
+        # last record. `CancelledError` is not an `Exception`. A request cancelled
+        # while one of the other two writes below runs is not caught here: that write
+        # is finished and is its last record.
         await _write_last_record(parts, so_far, "cancelled")
         raise
     await _write_last_record(parts, so_far, outcome)
@@ -186,12 +189,17 @@ async def _call_tool(
         raise CallNotRecordedError(
             "The call could not be recorded, so it was not sent."
         ) from None
-    # Sent once, with no retry: a tool call may already have changed something.
-    return await parts.tool_servers[tool.server_name].call_tool(
-        tool.tool_name,
-        {**params, "name": tool.tool_name},
-        _param_headers(headers),
-        credential,
+    # Sent once, with no retry: a tool call may already have changed something. That
+    # holds for a call that ran out of time too.
+    server = parts.tool_servers[tool.server_name]
+    return await answer_in_time(
+        server,
+        server.call_tool(
+            tool.tool_name,
+            {**params, "name": tool.tool_name},
+            _param_headers(headers),
+            credential,
+        ),
     )
 
 
@@ -257,7 +265,30 @@ def _record_of(
 async def _write_last_record(
     parts: GatewayParts, so_far: _RequestSoFar, outcome: Outcome
 ) -> None:
-    """Write the last record. A failing recorder is logged and does not stop the reply."""
+    """Write the last record to its end, also if the request is cancelled meanwhile."""
+    # The write runs as a task of its own, so cancelling the request does not stop it.
+    # It is started once: a request cancelled during it keeps the record being written
+    # and gets no second one.
+    #
+    # Left out on purpose: a `CallRecorder` that does not keep to its protocol. One
+    # that never returns holds its request, and one that raises `CancelledError`
+    # itself ends the request as cancelled.
+    write = asyncio.create_task(_write_or_log(parts, so_far, outcome))
+    cancelled = False
+    while not write.done():
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            # The request waits for its record, then ends as cancelled.
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
+
+
+async def _write_or_log(
+    parts: GatewayParts, so_far: _RequestSoFar, outcome: Outcome
+) -> None:
+    """Write the record. A failing recorder is logged and does not stop the reply."""
     try:
         await parts.recorder.record(_record_of(parts, so_far, outcome))
     except Exception:

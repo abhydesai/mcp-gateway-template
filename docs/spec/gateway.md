@@ -218,7 +218,9 @@ class CallRecord:
 
 Each is a `typing.Protocol` with one built implementation. The request handler depends
 only on the protocols. One wiring function names the built implementations, so swapping
-one is a change in that function.
+one is a change in that function. The handler trusts an implementation to do what its
+protocol says: to return or raise an error, and to let a cancellation through. It does
+not guard against one that does otherwise.
 
 ```python
 class CallerDirectory(Protocol):
@@ -241,6 +243,8 @@ class ApprovedTools(Protocol):
 
 
 class ToolServer(Protocol):
+    @property
+    def timeout_seconds(self) -> float: ...  # the server's time limit
     async def list_tools(self, credential: str | None) -> ToolList: ...
     async def call_tool(
         self,
@@ -348,8 +352,10 @@ checked. `read_mcp_request` is also what the example servers read a request with
   up to 60 seconds, counted from when the server returned it. A list the server marks
   as the same for every caller is kept once for the server. Any other list is kept for
   that caller only. A failed fetch is not kept. Two requests that miss the cache at
-  the same moment both fetch, and the later list replaces the earlier. The cache is
-  per copy of the gateway. The approval check of a call reads the
+  the same moment both fetch, and the later list replaces the earlier, also when only
+  one of the two is the same for every caller, or the later one has no lifetime. A
+  list that is the same for every caller replaces the list kept for each caller of
+  the server. The cache is per copy of the gateway. The approval check of a call reads the
   same copy, so a change on a server is seen within 60 seconds.
 - The tool list. The servers a caller has grants on are read at the same time, each
   within the server's time limit. A server that fails or times out is left out and the
@@ -365,6 +371,13 @@ checked. `read_mcp_request` is also what the example servers read a request with
   input. A server that answers with a stream is read to its final response, and the
   notices before it are dropped. The result is returned unread, except for `isError`
   and `resultType`, which set the record's outcome.
+- The time limit. The request handler holds each read of a server's tool list and
+  each call to the server's `timeout_seconds`, which every `ToolServer` gives. The
+  list read of a call's approval check and the call each get the full limit. A call
+  that runs out of time gets 504 with the outcome `server_timeout`, after its
+  `allowed` record. An error the server raises after the limit has passed counts as
+  the timeout. A call whose list read runs out of time gets the same answer, is
+  not sent and has no `allowed` record.
 - Server failures. A timeout, a connection failure, a status of 401, 403, 429 or 5xx, or
   a reply the client cannot read is a failed server. A call is sent once: it is not
   retried, because a tool call may already have changed something. A JSON-RPC error from
@@ -385,6 +398,8 @@ checked. `read_mcp_request` is also what the example servers read a request with
   A request that ends in an error the gateway did not expect is recorded as
   `gateway_failed`. A request that is cancelled, for example because the caller hung
   up, is recorded as `cancelled`. If it was a call, its server may already have acted.
+  The write of a last record is finished even if the request is cancelled during it,
+  and that record stays the request's last one.
   A record never holds arguments, a result, a key or a credential.
 
 ## Errors

@@ -1,4 +1,11 @@
-"""The swap points: each part of the gateway that another implementation can replace."""
+"""The swap points: each part of the gateway that another implementation can replace.
+
+The gateway trusts an implementation to do what its protocol says here: to return, or
+to raise an `Exception`, and to let the cancellation of its own call through. The
+request handler does not guard against an implementation that does otherwise, such as
+one that never returns, holds the event loop or raises `CancelledError` itself. Those
+are faults to fix in that implementation.
+"""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -45,8 +52,17 @@ class ApprovedTools(Protocol):
 
 
 class ToolServer(Protocol):
+    @property
+    def timeout_seconds(self) -> float:
+        """Return how long the gateway waits for one list or one call of the server."""
+        ...
+
     async def list_tools(self, credential: str | None) -> ToolList:
-        """Return every tool the server lists for the credential, all pages read."""
+        """Return every tool the server lists for the credential, all pages read.
+
+        This and `call_tool` raise `ServerFailedError` or `ServerTimeoutError` for a
+        failure of the server.
+        """
         ...
 
     async def call_tool(

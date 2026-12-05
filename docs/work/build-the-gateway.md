@@ -37,7 +37,7 @@ Stage 2:
       9, 10, 12, 13, 14, 16 and 17.
 - [x] 6. Approved tools, the tool list cache and `tools/list`. Proof: rules 4 (list), 5,
       6, 8, 18 and 19.
-- [ ] 7. The rate limiter and the time limit per server. Proof: rules 20 and 21.
+- [x] 7. The rate limiter and the time limit per server. Proof: rules 20 and 21.
 
 Stage 3:
 
@@ -84,16 +84,21 @@ Checked against the published specification on 2026-12-04, for the steps that us
 
 ## Notes for the next session
 
-Steps 1 to 5 are merged. Step 6 is built on the branch `build-step-6`. Step 7 comes
+Steps 1 to 6 are merged. Step 7 is built on the branch `build-step-7`. Step 8 comes
 next.
 
 - `GatewayParts` holds every part the handler uses: the caller directory, the access
   policy, the credentials, the approved tools, the tool servers, the tool list cache,
   the rate limiter, the recorder and the clock.
-- The time limit per server is step 7. Until then a server that does not answer is
-  waited for, on a call and on a list. `_granted_tools_of` in
-  `mcp_gateway/handle_mcp_request.py` already leaves out a server whose list raises
-  `ServerTimeoutError`.
+- `answer_in_time` in `mcp_gateway/server_time_limit.py` holds one wait on a server
+  to the `timeout_seconds` its `ToolServer` gives. The server client of step 9 takes
+  its `timeout_seconds` from the server's entry in the settings.
+- A request cancelled while its last record is written waits for the write, in
+  `_write_last_record`. Step 8 checks this under the endpoint: if Starlette cancels a
+  request again on each pass of the loop, the wait would keep the loop busy until the
+  recorder returns. Letting the write finish in the background avoids that.
+- `TokenBucketRateLimiter` takes `burst`, `per_second` and the clock. The wiring of
+  step 10 builds it from the `rate_limit` section of the settings.
 - A made-up tool server in `tests/made_up_parts.py` that a test gives no tools lists
   the usual ones of its place in `MadeUpGateway`, all approved.
 - `ToolServer` has no way yet to hand back a JSON-RPC error from a server, which the
