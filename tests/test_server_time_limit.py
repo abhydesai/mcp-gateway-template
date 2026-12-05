@@ -11,6 +11,7 @@ from mcp_gateway.gateway_errors import ServerTimeoutError
 from mcp_gateway.gateway_types import ToolCallResult, ToolList
 from mcp_gateway.handle_mcp_request import handle_mcp_request
 from tests.made_up_parts import (
+    A_COMPLETE_RESULT,
     KEY_OF_AGENT_FOR_ALICE,
     CallTheServerGot,
     MadeUpGateway,
@@ -28,6 +29,7 @@ class ToolServerThatMayNotAnswer(MadeUpToolServer):
     answers_a_list: bool = True
     answers_a_call: bool = True
     waits_before_a_list: float = 0.0  # seconds
+    waits_before_a_call: float = 0.0
 
     async def list_tools(self, credential: str | None) -> ToolList:
         if not self.answers_a_list:
@@ -48,6 +50,7 @@ class ToolServerThatMayNotAnswer(MadeUpToolServer):
                 CallTheServerGot(tool_name, params, param_headers, credential)
             )
             await asyncio.Event().wait()
+        await asyncio.sleep(self.waits_before_a_call)
         return await super().call_tool(tool_name, params, param_headers, credential)
 
 
@@ -137,6 +140,26 @@ async def test_each_server_is_held_to_its_own_time_limit() -> None:
         "notes__search_notes",
         "notes__get_note",
     ]
+
+
+async def test_a_call_and_the_list_read_of_its_approval_check_each_get_the_limit() -> (
+    None
+):
+    # Each wait is within the limit, and the two together are over it. The waits are
+    # real time, with room for a slow machine.
+    notes = ToolServerThatMayNotAnswer(
+        waits_before_a_list=0.3, waits_before_a_call=0.3, timeout_seconds=0.5
+    )
+    gateway = MadeUpGateway(notes=notes)
+
+    response = await handle_mcp_request(
+        gateway.parts,
+        KEY_OF_AGENT_FOR_ALICE,
+        *mcp_request("tools/call", name="notes__get_note"),
+    )
+
+    assert response["result"] == A_COMPLETE_RESULT.body
+    assert (len(notes.listed_with), len(notes.calls)) == (1, 1)
 
 
 async def test_a_timeout_error_a_server_raises_itself_is_not_the_time_limit() -> None:

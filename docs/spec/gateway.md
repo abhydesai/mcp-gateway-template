@@ -351,8 +351,9 @@ checked. `read_mcp_request` is also what the example servers read a request with
   as the same for every caller is kept once for the server. Any other list is kept for
   that caller only. A failed fetch is not kept. Two requests that miss the cache at
   the same moment both fetch, and the later list replaces the earlier, also when only
-  one of the two is the same for every caller, or the later one has no lifetime. The
-  cache is per copy of the gateway. The approval check of a call reads the
+  one of the two is the same for every caller, or the later one has no lifetime. A
+  list that is the same for every caller replaces the list kept for each caller of
+  the server. The cache is per copy of the gateway. The approval check of a call reads the
   same copy, so a change on a server is seen within 60 seconds.
 - The tool list. The servers a caller has grants on are read at the same time, each
   within the server's time limit. A server that fails or times out is left out and the

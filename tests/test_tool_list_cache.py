@@ -4,7 +4,7 @@ import pytest
 
 from mcp_gateway.gateway_types import ToolList
 from mcp_gateway.tool_list_cache import ToolListCache
-from tests.made_up_parts import AGENT_FOR_BOB, made_up_tool
+from tests.made_up_parts import AGENT_FOR_ALICE, AGENT_FOR_BOB, made_up_tool
 
 
 def a_list(
@@ -58,3 +58,28 @@ def test_a_later_list_with_no_lifetime_drops_the_earlier_list_and_is_not_kept(
     cache.put("notes", AGENT_FOR_BOB, later, now=1001.0)
 
     assert cache.get("notes", AGENT_FOR_BOB, now=1002.0) is None
+
+
+def test_a_list_for_every_caller_replaces_the_list_kept_for_each_other_caller() -> None:
+    cache = ToolListCache()
+    of_bob = a_list("get_note", seconds_to_live=30, same_for_every_caller=False)
+    for_everyone = a_list("search_notes", seconds_to_live=30, same_for_every_caller=True)
+    not_kept = a_list("search_notes", seconds_to_live=0, same_for_every_caller=False)
+
+    cache.put("notes", AGENT_FOR_BOB, of_bob, now=1000.0)
+    cache.put("notes", AGENT_FOR_ALICE, for_everyone, now=1001.0)
+    # This drops the list for everyone. It must not bring the list of bob back.
+    cache.put("notes", AGENT_FOR_ALICE, not_kept, now=1002.0)
+
+    assert cache.get("notes", AGENT_FOR_BOB, now=1003.0) is None
+
+
+def test_a_later_list_of_one_server_leaves_the_list_of_another_server_kept() -> None:
+    cache = ToolListCache()
+    of_glossary = a_list("look_up_term", seconds_to_live=30, same_for_every_caller=False)
+    of_notes = a_list("get_note", seconds_to_live=30, same_for_every_caller=True)
+
+    cache.put("glossary", AGENT_FOR_BOB, of_glossary, now=1000.0)
+    cache.put("notes", AGENT_FOR_BOB, of_notes, now=1001.0)
+
+    assert cache.get("glossary", AGENT_FOR_BOB, now=1002.0) is of_glossary
