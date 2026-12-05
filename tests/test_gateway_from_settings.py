@@ -1,5 +1,6 @@
 """An app built from a settings file, against a made-up transport."""
 
+import io
 import json
 import logging
 from collections.abc import Iterator
@@ -334,3 +335,21 @@ async def test_logging_the_process_has_set_up_is_left_as_it_is(
 
     assert logging.getLogger().handlers == [of_the_process]
     assert (records_logger.handlers, records_logger.propagate) == ([], True)
+
+
+@pytest.mark.usefixtures("environment_of_the_settings")
+async def test_a_handler_the_process_put_on_the_gateways_logger_gets_the_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
+    # The process has set up the gateway's logger and not the root logger.
+    monkeypatch.setattr(logging.getLogger(), "handlers", [])
+    written = io.StringIO()
+    of_the_process = logging.StreamHandler(written)
+    monkeypatch.setattr(logging.getLogger("mcp_gateway"), "handlers", [of_the_process])
+
+    app = create_app_from_environment()
+    await answer_of(app, KEY_OF_THE_REPORT_AGENT, *mcp_request("tools/list"))
+
+    assert json.loads(written.getvalue())["outcome"] == "ok"
+    assert capsys.readouterr().err == ""

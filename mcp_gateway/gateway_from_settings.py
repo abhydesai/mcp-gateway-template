@@ -86,10 +86,12 @@ def create_app_from_environment() -> Starlette:
 def _let_the_gateway_log_at_info() -> None:
     # The records are logged at INFO. Python shows WARNING and above unless told
     # otherwise, and Uvicorn sets up only its own loggers.
-    if not logging.getLogger().handlers:
-        # The process has set up no logging, so the gateway writes to standard
-        # error: each record as its JSON alone, which a program can read line by
-        # line, and every other line in Python's usual form.
+    if not records_logger.hasHandlers():
+        # No handler would get a record: none on the records' logger, on
+        # `mcp_gateway` or on the root logger. So the process has set up no logging
+        # for the records, and the gateway writes to standard error: each record as
+        # its JSON alone, which a program can read line by line, and every other
+        # line in Python's usual form.
         only_the_message = logging.StreamHandler()
         only_the_message.setFormatter(logging.Formatter("%(message)s"))
         records_logger.addHandler(only_the_message)
