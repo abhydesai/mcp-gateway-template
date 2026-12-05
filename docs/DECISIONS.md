@@ -303,3 +303,12 @@ built.
   through, as the earlier entry meant.
 - Rejected or not built: catching every error a handler can raise. Any other error
   is a fault in the handler, and the call it stops gets 503.
+
+### 2026-12-05: `gateway.example.toml` holds one server and one caller of the user's own
+
+- Why: `examples/gateway.toml` already holds the settings of the two example servers.
+  The file a user copies is for their own server, with a placeholder server, caller
+  and grant. `.env.example` names the variables of both files, in two groups.
+- Rejected or not built: a `gateway.example.toml` that repeats the example's two
+  servers and three callers. It would work against the example servers at once, and
+  the same settings would live in two files that can drift apart.

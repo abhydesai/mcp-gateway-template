@@ -610,3 +610,47 @@ apps called in process, and no network.
 28. Through the gateway and the example servers, two callers who act for different
     people call the same notes tool and each get only their own notes, and the caller
     granted the glossary only cannot list or call a notes tool.
+
+## What was checked against the specification
+
+The gateway is written against the published specification of revision 2026-07-28,
+with no MCP SDK. These points were read there while the gateway was built.
+
+Checked on 2026-12-04:
+
+- Every result holds `resultType`, which is `complete` or `input_required`. A result
+  with no `resultType` counts as `complete`.
+- The `server/discover` result holds `resultType`, `supportedVersions`, `capabilities`,
+  `ttlMs` and `cacheScope`, and may hold `instructions`. The server's name and version
+  go in `_meta` under `io.modelcontextprotocol/serverInfo`. The gateway does not send
+  them yet.
+- The `tools/list` result holds `resultType`, `tools`, `ttlMs`, `cacheScope` (`public`
+  or `private`) and, when more pages follow, `nextCursor`. The next page is asked for
+  with `params.cursor`.
+- A result that asks for more input holds `inputRequests`, `requestState` or both. The
+  caller sends the call again with a new `id`, with `params.inputResponses` and with
+  `params.requestState` as it came.
+- A client sends `Accept: application/json, text/event-stream`, and a server answers a
+  request with either kind.
+
+Checked on 2026-12-05, for the server client:
+
+- The revision has no session, no `Mcp-Session-Id` header and no handshake.
+- `Mcp-Name` goes on a `tools/call` and not on a `tools/list`.
+- A client should send its name and version in `_meta` under
+  `io.modelcontextprotocol/clientInfo`. The server client does not send them yet.
+- In a stream a server may send notices that relate to the request before the
+  response, and no requests of its own. The response should end the stream. A comment
+  line keeps the connection open and is ignored. The specification does not give the
+  format of an event, so the client reads the event stream format as HTML defines it.
+- A stream cannot be resumed. A client whose stream breaks sends the request again
+  with a new `id`. The gateway does not, because a call is sent once.
+- A cursor is opaque text, an empty one is still a cursor, and a missing `nextCursor`
+  ends the list. Every page of a list has the same `cacheScope`.
+- A missing `ttlMs` counts as 0, and so does a negative one. The specification gives
+  no default for a missing `cacheScope`. The client does not keep a list that lacks
+  either field, and reads it as `private`.
+- A `resultType` the client does not know is not valid.
+- The specification gives a status for a few JSON-RPC errors only (400 for a header
+  that disagrees, a wrong version and a missing `_meta` field, 404 for an unknown
+  method), and none for what a client does on 429 or 5xx.

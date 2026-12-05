@@ -198,6 +198,5 @@ work in the repo.
 | `docs/spec/gateway.md` | The request path in detail: types, swap points, settings, errors, rules |
 | `docs/DECISIONS.md` | What was chosen and what was turned down |
 | `docs/TECH_STACK.md` | The main technology choices |
-| `docs/work/build-the-gateway.md` | The build steps |
 | `CHANGELOG.md` | What changed in each version |
 | `LICENSE` | The MIT license |
