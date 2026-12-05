@@ -1,7 +1,7 @@
 """The server client over a made-up transport: its requests, results and failures."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 import httpx
 import pytest
@@ -152,19 +152,45 @@ async def test_the_pages_of_a_list_are_followed_to_the_end_as_one_list() -> None
     assert all(r.headers["Authorization"] == f"Bearer {CREDENTIAL}" for r in sent)
 
 
-async def test_a_list_with_one_page_for_one_caller_is_for_one_caller() -> None:
+def two_pages(first: Mapping[str, object], second: Mapping[str, object]) -> Answer:
+    """Answer a list with a page of one tool, then with a last page of another."""
+
     def answer(request: httpx.Request) -> httpx.Response:
-        first = "cursor" not in json.loads(request.content)["params"]
+        is_first = "cursor" not in json.loads(request.content)["params"]
         page = (
-            {"tools": [], "nextCursor": "next", "cacheScope": "public"}
-            if first
-            else {"tools": [], "cacheScope": "private"}
+            {"tools": [GET_NOTE], "nextCursor": "next", **first}
+            if is_first
+            else {"tools": [SEARCH_NOTES], **second}
         )
         return result_reply(page)(request)
 
-    tool_list = await server_with(answer).list_tools(CREDENTIAL)
+    return answer
 
-    assert tool_list.same_for_every_caller is False
+
+async def test_a_list_with_one_page_for_one_caller_is_for_one_caller() -> None:
+    public, private = {"cacheScope": "public"}, {"cacheScope": "private"}
+    lifetime = {"ttlMs": 30_000}
+
+    tool_list = await server_with(
+        two_pages(lifetime | public, lifetime | private)
+    ).list_tools(CREDENTIAL)
+
+    assert (tool_list.seconds_to_live, tool_list.same_for_every_caller) == (30.0, False)
+
+
+@pytest.mark.parametrize("lacking", ["ttlMs", "cacheScope"])
+@pytest.mark.parametrize("page_that_lacks_it", ["first", "second"])
+async def test_a_list_with_one_page_that_lacks_a_field_is_not_kept(
+    lacking: str, page_that_lacks_it: str
+) -> None:
+    whole = {"ttlMs": 30_000, "cacheScope": "public"}
+    lacks_it = {name: value for name, value in whole.items() if name != lacking}
+    pages = (lacks_it, whole) if page_that_lacks_it == "first" else (whole, lacks_it)
+
+    tool_list = await server_with(two_pages(*pages)).list_tools(CREDENTIAL)
+
+    assert [tool.name for tool in tool_list.tools] == ["get_note", "search_notes"]
+    assert (tool_list.seconds_to_live, tool_list.same_for_every_caller) == (0.0, False)
 
 
 @pytest.mark.parametrize(

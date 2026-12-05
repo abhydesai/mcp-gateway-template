@@ -18,7 +18,8 @@ from mcp_gateway.gateway_from_settings import (
     create_app_from_environment,
     http_client_for_servers,
 )
-from tests.made_up_parts import mcp_request
+from mcp_gateway.logged_call_recorder import records_logger
+from tests.made_up_parts import SettableClock, mcp_request
 from tests.made_up_settings import (
     DELETE_NOTE,
     ENVIRONMENT,
@@ -198,18 +199,22 @@ async def test_a_cookie_a_server_sets_for_one_caller_is_not_sent_for_the_next(
 
 
 async def test_the_rate_limit_of_the_settings_holds_for_each_caller_on_its_own(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    clock = SettableClock()
+    monkeypatch.setattr(gateway_from_settings, "SystemClock", lambda: clock)
     app = app_over(MadeUpServers(), tmp_path)
     a_request = mcp_request("server/discover")
 
-    # The settings give a burst of 20.
-    of_alice = [await answer_of(app, KEY_OF_ALICE, *a_request) for _ in range(25)]
+    # The settings give a burst of 20, and 2 requests back each second.
+    of_alice = [await answer_of(app, KEY_OF_ALICE, *a_request) for _ in range(21)]
     of_bob = await answer_of(app, KEY_OF_BOB, *a_request)
+    clock.time += 0.75
+    after_the_wait = [await answer_of(app, KEY_OF_ALICE, *a_request) for _ in range(2)]
 
-    assert [response.status_code for response in of_alice[:20]] == [200] * 20
-    assert 429 in [response.status_code for response in of_alice[20:]]
+    assert [response.status_code for response in of_alice] == [200] * 20 + [429]
     assert of_bob.status_code == 200
+    assert [response.status_code for response in after_the_wait] == [200, 429]
 
 
 @pytest.fixture
@@ -219,8 +224,10 @@ def environment_of_the_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[Non
         monkeypatch.setenv(name, value)
     logger = logging.getLogger("mcp_gateway")
     level = logger.level
+    handlers, propagate = list(records_logger.handlers), records_logger.propagate
     yield
     logger.setLevel(level)
+    records_logger.handlers, records_logger.propagate = handlers, propagate
 
 
 @pytest.mark.usefixtures("environment_of_the_settings")
@@ -280,3 +287,50 @@ async def test_the_app_from_the_environment_closes_its_http_client_when_it_stops
     async with app.router.lifespan_context(app):
         assert not http_client.is_closed
     assert http_client.is_closed
+
+
+@pytest.mark.usefixtures("environment_of_the_settings")
+async def test_the_app_from_the_environment_closes_its_http_client_after_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
+    http_client = http_client_for_servers()
+    monkeypatch.setattr(
+        gateway_from_settings, "http_client_for_servers", lambda: http_client
+    )
+    app = create_app_from_environment()
+
+    with pytest.raises(RuntimeError):
+        async with app.router.lifespan_context(app):
+            raise RuntimeError
+
+    assert http_client.is_closed
+
+
+@pytest.mark.usefixtures("environment_of_the_settings")
+async def test_with_no_logging_set_up_each_record_is_a_line_of_json_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
+    # As in a process that has set up no logging: the root logger has no handler.
+    monkeypatch.setattr(logging.getLogger(), "handlers", [])
+
+    app = create_app_from_environment()
+    await answer_of(app, KEY_OF_THE_REPORT_AGENT, *mcp_request("tools/list"))
+
+    [line] = capsys.readouterr().err.splitlines()
+    assert json.loads(line)["outcome"] == "ok"
+
+
+@pytest.mark.usefixtures("environment_of_the_settings")
+async def test_logging_the_process_has_set_up_is_left_as_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
+    of_the_process = logging.NullHandler()
+    monkeypatch.setattr(logging.getLogger(), "handlers", [of_the_process])
+
+    create_app_from_environment()
+
+    assert logging.getLogger().handlers == [of_the_process]
+    assert (records_logger.handlers, records_logger.propagate) == ([], True)

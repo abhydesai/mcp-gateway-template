@@ -122,8 +122,10 @@ A `tools/call` takes these steps inside step 4:
    same answer as a tool that does not exist.
 3. Approval. The tool's definition on the server is compared with the approved copy. A
    tool that is new or changed is refused with the same answer.
-4. A record that the call was allowed is written. If it cannot be written, the call is
-   refused and is not sent.
+4. A record that the call was allowed is written. If the recorder says it cannot be
+   written, the call is refused and is not sent. The built recorder writes to the log
+   and does not say so, so it refuses no call. A recorder that must not lose a record
+   is swapped in.
 5. The call is sent to the server once, with the credential the grant names, within the
    server's time limit.
 6. The result is returned as it came. This includes a tool's own failure, and a result

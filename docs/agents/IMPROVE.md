@@ -27,3 +27,8 @@ Add one line per mistake at the end: the date and what went wrong.
 - 2026-12-04: a value one request needs in two steps (the caller's credential, for the
   list read of the approval check and for the call) was looked up in each step, so the
   two steps could get different values.
+- 2026-12-05: a comment, the spec and a decision said what a library does (Python's
+  logging does not raise when a handler fails) and nobody had checked it against the
+  library.
+- 2026-12-05: the made-up data of a test lacked a field the code reads first (`ttlMs`
+  on a page of a tool list), so the test passed before it reached the check it names.

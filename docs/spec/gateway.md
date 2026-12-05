@@ -336,8 +336,9 @@ client of `http_client_for_servers`, which stores no cookies, so a cookie a serv
 sets on one caller's request is not sent with another caller's.
 `create_app_from_environment` loads the settings, builds the parts and the app, and
 closes the client when the app stops. It lets the loggers under `mcp_gateway` through
-at INFO, the level of the records, and adds a handler to standard error when the
-process has set up no logging of its own.
+at INFO, the level of the records. When the process has set up no logging of its
+own, it adds a handler to standard error, and each record is written there as its
+JSON alone, one object per line.
 
 ## How each step decides
 
@@ -434,9 +435,11 @@ process has set up no logging of its own.
   The write of a last record is finished even if the request is cancelled during it,
   and that record stays the request's last one.
   A record never holds arguments, a result, a key or a credential. The built
-  recorder writes to Python's logger, which does not raise when a line cannot be
-  written, so it never refuses a call. A recorder that must not lose a record is
-  another implementation of `CallRecorder`.
+  recorder writes to Python's logger and does not refuse a call when a line cannot
+  be written: a handler reports its own failure, and the recorder catches the
+  `OSError` of a log that cannot be opened or written and says so on standard
+  error. A recorder that must not lose a record is another implementation of
+  `CallRecorder`, which raises when its write fails.
 
 ## Errors
 
