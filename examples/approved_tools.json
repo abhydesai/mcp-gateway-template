@@ -1,0 +1,51 @@
+{
+  "glossary": {
+    "look_up_term": {
+      "description": "Look up what a term of the gateway means.",
+      "inputSchema": {
+        "properties": {
+          "term": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "type": "object"
+      },
+      "name": "look_up_term"
+    }
+  },
+  "notes": {
+    "get_note": {
+      "description": "Get one of the caller's notes by its id.",
+      "inputSchema": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get_note"
+    },
+    "search_notes": {
+      "description": "Search the caller's notes by keyword.",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_notes"
+    }
+  }
+}

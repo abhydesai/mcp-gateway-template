@@ -57,3 +57,9 @@ the same day adds a number, as in `2026-12-04.1`.
 - `ai-code-review` runs on each pull request into `main` from a branch of the repo, from
   `.github/workflows/review-pull-requests.yaml`. It needs `OPENROUTER_API_KEY` and
   `ANTHROPIC_API_KEY` in the repo's Actions secrets.
+- The approval command reads the approved tools file at the time of the write, so two
+  servers approved in a row both keep their part.
+- The two example servers are built, in `examples/`: a notes server whose notes each
+  have an owner, and a glossary server that is the same for every caller.
+  `examples/gateway.toml` and `examples/approved_tools.json` put both behind the
+  gateway with three callers.

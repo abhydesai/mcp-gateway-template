@@ -524,9 +524,28 @@ deployed, and the gateway's package does not import them.
 - `examples/glossary_server.py`: `look_up_term` over a fixed dictionary, the same for
   every credential it accepts.
 
+Each server is a Starlette app that Uvicorn starts, the notes server on port 8101 and
+the glossary server on port 8102. `examples/mcp_server_over_http.py` holds what both
+share: `POST /mcp`, which answers `tools/list` and `tools/call` and gives 401 to a
+credential the server does not know. The notes are fixed and held in memory, so the example
+leaves no file. A call a tool cannot answer, such as a note that
+does not exist, is a result with `isError`.
+
 `examples/gateway.toml` and `examples/approved_tools.json` put both servers behind the
 gateway with three callers: one agent acting for each of two people, and one agent that
-acts for nobody and is granted the glossary only.
+acts for nobody and is granted the glossary only. The approved tools file is as the
+approval command writes it from the two servers.
+
+The environment variables the example reads:
+
+| Variable | Read by | Holds |
+| --- | --- | --- |
+| `SUPPORT_AGENT_FOR_ALICE_GATEWAY_KEY` | the gateway | the key of the agent acting for alice |
+| `SUPPORT_AGENT_FOR_BOB_GATEWAY_KEY` | the gateway | the key of the agent acting for bob |
+| `REPORT_AGENT_GATEWAY_KEY` | the gateway | the key of the agent that acts for nobody |
+| `NOTES_TOKEN_ALICE` | the gateway and the notes server | the credential that owns alice's notes |
+| `NOTES_TOKEN_BOB` | the gateway and the notes server | the credential that owns bob's notes |
+| `GLOSSARY_READ_TOKEN` | the gateway and the glossary server | the one credential the glossary accepts |
 
 ## Rules
 

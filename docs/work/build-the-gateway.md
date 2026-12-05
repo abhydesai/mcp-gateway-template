@@ -55,7 +55,7 @@ Stage 3:
 Stage 4:
 
 - [x] 11. The approval command. Proof: rule 27.
-- [ ] 12. The two example servers, `examples/gateway.toml` and
+- [x] 12. The two example servers, `examples/gateway.toml` and
       `examples/approved_tools.json`. Proof: rule 28, with the gateway and both servers
       called in process.
 - [ ] 13. The README, `gateway.example.toml`, `.env.example`, and the example run by
@@ -107,10 +107,13 @@ Checked on 2026-12-05, for the server client:
 Steps 1 to 11 are merged. Step 12 is built on the branch `build-step-12`. Step 13
 comes next.
 
-- `approve_tools` in `mcp_gateway/approve_tools.py` takes the `httpx` client, so the
-  example of step 12 can write `examples/approved_tools.json` from the two example
-  servers in process. The command needs an approved tools file to be there, and one
-  that holds `{}` will do.
+- Each example server starts with `uv run uvicorn --factory
+  examples.notes_server:create_app_from_environment --port 8101` (and
+  `examples.glossary_server` on port 8102), and the gateway with
+  `GATEWAY_CONFIG=examples/gateway.toml`. `docs/spec/gateway.md` lists the six
+  environment variables the three processes read, for `.env.example`.
+- A test in `tests/test_example_servers.py` fails when `examples/approved_tools.json`
+  differs from what the approval command writes from the two servers.
 
 - `GatewayParts` holds every part the handler uses: the caller directory, the access
   policy, the credentials, the approved tools, the tool servers, the tool list cache,
