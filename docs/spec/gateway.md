@@ -354,9 +354,8 @@ client of `http_client_for_servers`, which stores no cookies, so a cookie a serv
 sets on one caller's request is not sent with another caller's.
 `create_app_from_environment` loads the settings, builds the parts and the app, and
 closes the client when the app stops. It lets the loggers under `mcp_gateway` through
-at INFO, the level of the records. When no handler of the process would get a
-record, it adds a handler to standard error, and each record is written there as its
-JSON alone, one object per line.
+at INFO, the level of the records, and adds a handler to standard error when the
+process has set up no logging of its own.
 
 ## How each step decides
 

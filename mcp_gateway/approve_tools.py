@@ -97,6 +97,12 @@ def _write_approved_tools(
 ) -> None:
     # Keys in order and one value per line, so the change is small to review and a
     # server that only reorders the keys of a definition changes nothing.
+    #
+    # Left out on purpose: the ways the write itself can fail. The command does not
+    # try to cover them. A disk that is full, a file that cannot be written, or a
+    # definition whose text cannot be written as UTF-8, such as a description a
+    # server cut in the middle of an emoji, can leave the file empty or cut short.
+    # The file is in git: restore it from there and run the command again.
     text = json.dumps(servers, indent=2, sort_keys=True, ensure_ascii=False)
     file.write_text(text + "\n", encoding="utf-8")
 

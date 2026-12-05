@@ -13,7 +13,7 @@ from starlette.applications import Starlette
 from mcp_gateway.create_app import create_app
 from mcp_gateway.gateway_settings import GatewayConfig, load_gateway_config
 from mcp_gateway.http_tool_server import HttpToolServer
-from mcp_gateway.logged_call_recorder import LoggedCallRecorder, records_logger
+from mcp_gateway.logged_call_recorder import LoggedCallRecorder
 from mcp_gateway.parts_from_settings import (
     FileApprovedTools,
     SettingsAccessPolicy,
@@ -85,16 +85,7 @@ def create_app_from_environment() -> Starlette:
 
 def _let_the_gateway_log_at_info() -> None:
     # The records are logged at INFO. Python shows WARNING and above unless told
-    # otherwise, and Uvicorn sets up only its own loggers.
-    if not records_logger.hasHandlers():
-        # No handler would get a record: none on the records' logger, on
-        # `mcp_gateway` or on the root logger. So the process has set up no logging
-        # for the records, and the gateway writes to standard error: each record as
-        # its JSON alone, which a program can read line by line, and every other
-        # line in Python's usual form.
-        only_the_message = logging.StreamHandler()
-        only_the_message.setFormatter(logging.Formatter("%(message)s"))
-        records_logger.addHandler(only_the_message)
-        records_logger.propagate = False
-        logging.basicConfig()
+    # otherwise, and Uvicorn sets up only its own loggers. `basicConfig` adds a
+    # handler to standard error only when the process has set up none.
+    logging.basicConfig()
     logging.getLogger("mcp_gateway").setLevel(logging.INFO)

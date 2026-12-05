@@ -47,10 +47,9 @@ the same day adds a number, as in `2026-12-04.1`.
   and `create_app_from_environment` builds the app from the settings file that
   `GATEWAY_CONFIG` names. Each record is one JSON line on the logger
   `mcp_gateway.call_records`. Uvicorn is now a dependency of the package.
-- Started with no logging set up, the gateway writes each record to standard error as
-  its JSON alone, with no prefix. The built recorder no longer refuses a call when
-  its log file cannot be opened or written. The client for the servers is closed
-  also when the app stops with an error.
+- The built recorder no longer refuses a call when its log file cannot be opened or
+  written. The client for the servers is closed also when the app stops with an
+  error.
 - The approval command is built: `uv run python -m mcp_gateway.approve_tools --server
   <name> --agent <agent> --person <person>` writes the tools a server lists now as
   the server's part of the approved tools file, and prints which were added, changed

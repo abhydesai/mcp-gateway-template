@@ -19,7 +19,6 @@ from mcp_gateway.gateway_from_settings import (
     create_app_from_environment,
     http_client_for_servers,
 )
-from mcp_gateway.logged_call_recorder import records_logger
 from tests.made_up_parts import SettableClock, mcp_request
 from tests.made_up_settings import (
     DELETE_NOTE,
@@ -225,10 +224,8 @@ def environment_of_the_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[Non
         monkeypatch.setenv(name, value)
     logger = logging.getLogger("mcp_gateway")
     level = logger.level
-    handlers, propagate = list(records_logger.handlers), records_logger.propagate
     yield
     logger.setLevel(level)
-    records_logger.handlers, records_logger.propagate = handlers, propagate
 
 
 @pytest.mark.usefixtures("environment_of_the_settings")
@@ -309,7 +306,7 @@ async def test_the_app_from_the_environment_closes_its_http_client_after_an_erro
 
 
 @pytest.mark.usefixtures("environment_of_the_settings")
-async def test_with_no_logging_set_up_each_record_is_a_line_of_json_alone(
+async def test_with_no_logging_set_up_the_records_go_to_standard_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
@@ -320,26 +317,32 @@ async def test_with_no_logging_set_up_each_record_is_a_line_of_json_alone(
     await answer_of(app, KEY_OF_THE_REPORT_AGENT, *mcp_request("tools/list"))
 
     [line] = capsys.readouterr().err.splitlines()
-    assert json.loads(line)["outcome"] == "ok"
+    # Python's usual form: the level and the logger, then the record.
+    prefix = "INFO:mcp_gateway.call_records:"
+    assert line.startswith(prefix)
+    assert json.loads(line.removeprefix(prefix))["outcome"] == "ok"
 
 
 @pytest.mark.usefixtures("environment_of_the_settings")
-async def test_logging_the_process_has_set_up_is_left_as_it_is(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+async def test_a_handler_the_process_put_on_the_root_logger_is_the_only_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
-    of_the_process = logging.NullHandler()
+    written = io.StringIO()
+    of_the_process = logging.StreamHandler(written)
     monkeypatch.setattr(logging.getLogger(), "handlers", [of_the_process])
 
-    create_app_from_environment()
+    app = create_app_from_environment()
+    await answer_of(app, KEY_OF_THE_REPORT_AGENT, *mcp_request("tools/list"))
 
     assert logging.getLogger().handlers == [of_the_process]
-    assert (records_logger.handlers, records_logger.propagate) == ([], True)
+    assert json.loads(written.getvalue())["outcome"] == "ok"
+    assert capsys.readouterr().err == ""
 
 
 @pytest.mark.usefixtures("environment_of_the_settings")
 async def test_a_handler_the_process_put_on_the_gateways_logger_gets_the_records(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
     # The process has set up the gateway's logger and not the root logger.
@@ -352,4 +355,3 @@ async def test_a_handler_the_process_put_on_the_gateways_logger_gets_the_records
     await answer_of(app, KEY_OF_THE_REPORT_AGENT, *mcp_request("tools/list"))
 
     assert json.loads(written.getvalue())["outcome"] == "ok"
-    assert capsys.readouterr().err == ""
