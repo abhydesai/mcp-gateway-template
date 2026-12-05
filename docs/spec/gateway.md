@@ -205,7 +205,7 @@ class CallRecord:
     request_id: str  # made by the gateway; the same on both records of one call
     agent: str
     person: str  # "" for an agent that acts for nobody
-    method: str  # the method the caller sent, or "" (refused body)
+    method: str  # the method the caller sent, or "" (refused by the request check)
     server_name: str  # "" unless the request was a tool call
     tool_name: str  # the name the server knows the tool by, or ""
     outcome: Outcome
