@@ -210,3 +210,19 @@ built.
 - Why: a tool call that is cancelled while its server answers may already have changed
   something, so the `allowed` record should not be the only trace of it.
 - Rejected or not built: writing no last record for a cancelled request.
+
+### 2026-12-04: a call whose server's tool list cannot be read gets the server's failure
+
+- Why: the approval check needs the list, so without it the call is not sent. The
+  caller holds a grant on the tool, so 502 or 504 tells it nothing it may not know,
+  and its own code can tell a broken server from a withheld tool.
+- Rejected or not built: the answer of an unknown tool, which hides the cause; and
+  sending the call without the check.
+
+### 2026-12-04: a call to a granted tool its server does not list is an `unknown_tool`
+
+- Why: `not_approved` then means only that the server lists the tool with a new or
+  changed definition, which is what a person can act on with the approval command. The
+  record names the server and the tool, so a tool a server removed can be found.
+- Rejected or not built: `not_approved` for every granted tool that is not served,
+  which records a tool the server does not have as waiting for approval.

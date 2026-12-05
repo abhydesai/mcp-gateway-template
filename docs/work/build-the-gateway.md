@@ -35,7 +35,7 @@ Stage 2:
 - [x] 5. Tool names and `tools/call`: the split, the access check, the credential, the
       `allowed` record and the server call. Proof: rules 2 (two records), 4 (calls), 7,
       9, 10, 12, 13, 14, 16 and 17.
-- [ ] 6. Approved tools, the tool list cache and `tools/list`. Proof: rules 4 (list), 5,
+- [x] 6. Approved tools, the tool list cache and `tools/list`. Proof: rules 4 (list), 5,
       6, 8, 18 and 19.
 - [ ] 7. The rate limiter and the time limit per server. Proof: rules 20 and 21.
 
@@ -84,19 +84,18 @@ Checked against the published specification on 2026-12-04, for the steps that us
 
 ## Notes for the next session
 
-Steps 1 to 4 are merged. Step 5 is built on the branch `build-step-5`. Step 6 comes
+Steps 1 to 5 are merged. Step 6 is built on the branch `build-step-6`. Step 7 comes
 next.
 
-- `GatewayParts` holds the parts the handler uses so far: the caller directory, the
-  access policy, the credentials, the tool servers, the rate limiter, the recorder and
-  the clock. Step 6 adds the approved tools and the tool list cache.
-- A granted call is sent without the approval check. Step 6 adds the check in
-  `_call_tool` in `mcp_gateway/handle_mcp_request.py`, between the access check and
-  the `allowed` record, where a comment marks the place.
-- In the handler `tools/list` raises `NotImplementedError`. One test in
-  `tests/test_handle_mcp_request.py` holds that, and step 6 replaces it.
+- `GatewayParts` holds every part the handler uses: the caller directory, the access
+  policy, the credentials, the approved tools, the tool servers, the tool list cache,
+  the rate limiter, the recorder and the clock.
 - The time limit per server is step 7. Until then a server that does not answer is
-  waited for.
+  waited for, on a call and on a list. `_granted_tools_of` in
+  `mcp_gateway/handle_mcp_request.py` already leaves out a server whose list raises
+  `ServerTimeoutError`.
+- A made-up tool server in `tests/made_up_parts.py` that a test gives no tools lists
+  the usual ones of its place in `MadeUpGateway`, all approved.
 - `ToolServer` has no way yet to hand back a JSON-RPC error from a server, which the
   spec passes on to the caller with the server's code. Step 9 builds it with the
   server client.

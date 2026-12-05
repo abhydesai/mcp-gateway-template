@@ -5,7 +5,6 @@ from dataclasses import dataclass, replace
 import pytest
 
 from mcp_gateway.gateway_errors import (
-    GatewayError,
     HeaderMismatchError,
     InvalidGatewayKeyError,
     InvalidJsonError,
@@ -231,18 +230,17 @@ async def test_an_error_the_gateway_did_not_expect_still_writes_one_record() -> 
     assert (record.outcome, record.method) == ("gateway_failed", "server/discover")
 
 
-# Build step 6 replaces this test with the tests of `tools/list`.
-async def test_the_tool_list_is_not_built_yet_and_is_not_taken_as_unknown() -> None:
+async def test_a_tool_list_writes_one_record_that_names_no_server_and_no_tool() -> None:
     gateway = MadeUpGateway()
 
-    with pytest.raises(NotImplementedError) as failed:
-        await handle_mcp_request(
-            gateway.parts, KEY_OF_AGENT_FOR_ALICE, *mcp_request("tools/list")
-        )
+    response = await handle_mcp_request(
+        gateway.parts, KEY_OF_AGENT_FOR_ALICE, *mcp_request("tools/list")
+    )
 
-    assert not isinstance(failed.value, GatewayError)
+    assert (response["jsonrpc"], response["id"]) == ("2.0", 7)
     [record] = gateway.recorder.records
-    assert (record.outcome, record.method) == ("gateway_failed", "tools/list")
+    assert (record.outcome, record.method) == ("ok", "tools/list")
+    assert (record.server_name, record.tool_name) == ("", "")
 
 
 async def test_each_request_gets_a_request_id_of_its_own() -> None:
