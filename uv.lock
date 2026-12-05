@@ -217,12 +217,12 @@ name = "mcp-gateway-template"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "httpx" },
     { name = "starlette" },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "lefthook" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -232,11 +232,13 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "starlette", specifier = ">=1.10.0" }]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "starlette", specifier = ">=1.10.0" },
+]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = ">=0.29.0" },
     { name = "lefthook" },
     { name = "pytest" },
     { name = "pytest-asyncio" },

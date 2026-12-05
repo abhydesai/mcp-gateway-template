@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from mcp_gateway.approved_tool_lists import approved_tools_of, why_a_call_is_not_served
+from mcp_gateway.error_without_its_text import without_its_text
 from mcp_gateway.gateway_errors import (
     CallNotRecordedError,
     GatewayError,
@@ -16,6 +17,7 @@ from mcp_gateway.gateway_errors import (
     InvalidParamsError,
     InvalidRequestError,
     RateLimitedError,
+    ServerAnsweredWithErrorError,
     ServerFailedError,
     ServerTimeoutError,
     UnknownMethodError,
@@ -142,9 +144,14 @@ async def _granted_tools_of(
     server_name = grant.server_name
     try:
         approved = await approved_tools_of(parts, caller, server_name)
-    except Exception:
-        # One broken server does not empty the list of the others.
-        logger.exception("The tool list of the server %s could not be read.", server_name)
+    except Exception as error:
+        # One broken server does not empty the list of the others. The error's own
+        # text may hold the server's reply or a credential, so it is not logged.
+        logger.error(
+            "The tool list of the server %s could not be read.",
+            server_name,
+            exc_info=without_its_text(error),
+        )
         return []
     return [
         # As the server gave it, but for the name.
@@ -243,6 +250,8 @@ def _outcome_of(error: Exception) -> Outcome:
         return "server_timeout"
     if isinstance(error, ServerFailedError):
         return "server_failed"
+    if isinstance(error, ServerAnsweredWithErrorError):
+        return "server_error"
     return "gateway_failed"
 
 

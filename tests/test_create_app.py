@@ -253,7 +253,9 @@ async def test_each_refused_or_failed_request_gets_its_status_and_code_in_one_sh
     assert SERVER_REPLY not in response.text
 
 
-async def test_an_error_the_gateway_did_not_expect_gets_500_and_a_fixed_message() -> None:
+async def test_an_error_the_gateway_did_not_expect_gets_500_and_a_fixed_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     text_of_the_error = "a-reply-or-a-key-the-error-carried"
     gateway = MadeUpGateway(
         notes=MadeUpToolServer(fails_with=RuntimeError(text_of_the_error))
@@ -268,6 +270,9 @@ async def test_an_error_the_gateway_did_not_expect_gets_500_and_a_fixed_message(
         "error": {"code": -32603, "message": "The gateway failed."},
     }
     assert text_of_the_error not in response.text
+    # The log line names the error's kind and leaves its text out.
+    assert "RuntimeError" in caplog.text
+    assert text_of_the_error not in caplog.text
     assert [record.outcome for record in gateway.recorder.records] == [
         "allowed",
         "gateway_failed",

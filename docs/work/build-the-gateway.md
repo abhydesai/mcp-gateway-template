@@ -14,8 +14,8 @@ that each end with `npm run check` passing.
 
 ## Plan
 
-Each step writes the tests for the rules it names first. A review and a merge come at
-the end of each stage.
+Each step writes the tests for the rules it names first. A review and a merge came at
+the end of each stage up to step 8, and come at the end of each build step from step 9.
 
 Stage 1:
 
@@ -44,7 +44,7 @@ Stage 3:
 - [x] 8. The HTTP endpoint on Starlette: the headers, the error bodies and
       `GET /healthz`. Proof: rules 22 and 26, and each row of the errors table, through
       the app in process.
-- [ ] 9. The server client on `httpx`. Proof, with `httpx.MockTransport`: the request it
+- [x] 9. The server client on `httpx`. Proof, with `httpx.MockTransport`: the request it
       sends for a list and for a call, a plain reply and a streamed reply read to the
       same result, pages followed to the end, each server failure, and rule 11.
 - [ ] 10. The caller directory, the grants, the credentials, the approved tools, the
@@ -82,9 +82,29 @@ Checked against the published specification on 2026-12-04, for the steps that us
 - A client sends `Accept: application/json, text/event-stream`, and a server answers a
   request with either kind.
 
+Checked on 2026-12-05, for the server client:
+
+- The revision has no session, no `Mcp-Session-Id` header and no handshake.
+- `Mcp-Name` goes on a `tools/call` and not on a `tools/list`.
+- In a stream a server may send notices that relate to the request before the
+  response, and no requests of its own. The response should end the stream. A comment
+  line keeps the connection open and is ignored. The specification does not give the
+  format of an event, so the client reads the event stream format as HTML defines it.
+- A stream cannot be resumed. A client whose stream breaks sends the request again
+  with a new `id`. The gateway does not, because a call is sent once.
+- A cursor is opaque text, an empty one is still a cursor, and a missing `nextCursor`
+  ends the list. Every page of a list has the same `cacheScope`.
+- A missing `ttlMs` counts as 0, and so does a negative one. The specification gives
+  no default for a missing `cacheScope`, and the client reads it as `private`.
+- A `resultType` the client does not know is not valid.
+- The specification gives a status for a few JSON-RPC errors only (400 for a header
+  that disagrees, a wrong version and a missing `_meta` field, 404 for an unknown
+  method), and none for what a client does on 429 or 5xx.
+
 ## Notes for the next session
 
-Steps 1 to 8 are merged. Step 9 comes next, on the branch `build-step-9`.
+Steps 1 to 8 are merged. Step 9 is built on the branch `build-step-9`. Step 10
+comes next.
 
 - `GatewayParts` holds every part the handler uses: the caller directory, the access
   policy, the credentials, the approved tools, the tool servers, the tool list cache,
@@ -94,10 +114,18 @@ Steps 1 to 8 are merged. Step 9 comes next, on the branch `build-step-9`.
   its `timeout_seconds` from the server's entry in the settings.
 - `create_app` in `mcp_gateway/create_app.py` takes `GatewayParts`. The wiring of
   step 10 builds the parts from a settings file and adds Uvicorn, which is not a
-  dependency yet. `httpx` is a test dependency, and step 9 makes it one of the package.
+  dependency yet.
+- `HttpToolServer` in `mcp_gateway/http_tool_server.py` takes a `Server` and an
+  `httpx.AsyncClient`. The wiring of step 10 builds one per server of the settings,
+  all on one client. It sends no `io.modelcontextprotocol/clientInfo`, which the
+  specification says a client should send. Step 10 can add it with the gateway's
+  version.
 - The app replaces the message of `ServerFailedError` and `ServerTimeoutError` with a
-  fixed text. Step 9 passes a server's JSON-RPC error on with the server's code, which
-  needs a way through the app.
+  fixed text. `ServerAnsweredWithErrorError` holds a server's code and a message the
+  gateway wrote, so the app sends it as it is.
+- `without_its_text` in `mcp_gateway/error_without_its_text.py` gives a log line an
+  error's class and stack and leaves its text out. The two log lines for a recorder
+  that failed still use `logger.exception`.
 - A request cancelled while its last record is written waits for the write, in
   `_write_last_record`. Step 8 checked this under the endpoint. On the app as built,
   a cancelled request waits idle and ends when the record is written. Under
@@ -109,11 +137,6 @@ Steps 1 to 8 are merged. Step 9 comes next, on the branch `build-step-9`.
   step 10 builds it from the `rate_limit` section of the settings.
 - A made-up tool server in `tests/made_up_parts.py` that a test gives no tools lists
   the usual ones of its place in `MadeUpGateway`, all approved.
-- `ToolServer` has no way yet to hand back a JSON-RPC error from a server, which the
-  spec passes on to the caller with the server's code. Step 9 builds it with the
-  server client.
-- `_granted_tools_of` logs a list read that failed with the error's own text. Step 9
-  checks rule 11 on that log line with the server client's errors.
 - The record of a tool call that is rate-limited names its server and its tool, because
   the name is split before the rate limit.
 - The handler returns the whole JSON-RPC response, with `jsonrpc`, `id` and `result`.

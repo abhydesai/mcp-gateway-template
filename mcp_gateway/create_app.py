@@ -9,6 +9,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from mcp_gateway.error_without_its_text import without_its_text
 from mcp_gateway.gateway_errors import (
     GatewayError,
     InvalidGatewayKeyError,
@@ -52,12 +53,14 @@ def create_app(parts: GatewayParts) -> Starlette:
             )
         except GatewayError as error:
             return _error_response(error)
-        except Exception:
+        except Exception as error:
             # An error that is not one of the gateway's own gets a fixed message, so
-            # nothing the error carries reaches the caller. The handler has already
-            # written the request's last record.
-            logger.exception(
-                "An MCP request ended in an error the gateway did not expect."
+            # nothing the error carries reaches the caller, and the log line leaves
+            # that text out too. The handler has already written the request's last
+            # record.
+            logger.error(
+                "An MCP request ended in an error the gateway did not expect.",
+                exc_info=without_its_text(error),
             )
             return _error_body(500, INTERNAL_ERROR, "The gateway failed.")
         return JSONResponse(response)

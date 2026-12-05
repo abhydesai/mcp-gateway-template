@@ -104,12 +104,15 @@ async def test_each_server_is_read_with_the_credential_of_the_callers_grant_on_i
     ]
 
 
+TEXT_OF_AN_ERROR = "a-reply-or-a-credential-the-error-carried"
+
+
 @pytest.mark.parametrize(
     "failure",
     [
-        ServerFailedError("The server failed."),
+        ServerFailedError(TEXT_OF_AN_ERROR),
         ServerTimeoutError("The server did not answer in time."),
-        RuntimeError("a fault in the server client"),
+        RuntimeError(TEXT_OF_AN_ERROR),
     ],
 )
 async def test_when_one_server_fails_the_other_servers_tools_are_still_listed(
@@ -122,6 +125,9 @@ async def test_when_one_server_fails_the_other_servers_tools_are_still_listed(
 
     assert names == ["notes__search_notes", "notes__get_note"]
     assert any("glossary" in record.getMessage() for record in caplog.records)
+    # The log line names the error's kind and leaves its text out.
+    assert type(failure).__name__ in caplog.text
+    assert TEXT_OF_AN_ERROR not in caplog.text
     assert [record.outcome for record in gateway.recorder.records] == ["ok"]
 
 

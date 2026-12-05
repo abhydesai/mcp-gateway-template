@@ -82,3 +82,14 @@ class ServerTimeoutError(GatewayError):
 class ServerFailedError(GatewayError):
     status = 502
     code = -32603
+
+
+class ServerAnsweredWithErrorError(GatewayError):
+    """A server's JSON-RPC error for a call, passed on with the server's code."""
+
+    status = 400
+
+    def __init__(self, code: int) -> None:
+        # The message is the gateway's own: the server's message and data are not kept.
+        super().__init__("The server answered the call with an error.")
+        self.code = code
