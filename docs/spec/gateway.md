@@ -348,8 +348,9 @@ checked. `read_mcp_request` is also what the example servers read a request with
   up to 60 seconds, counted from when the server returned it. A list the server marks
   as the same for every caller is kept once for the server. Any other list is kept for
   that caller only. A failed fetch is not kept. Two requests that miss the cache at
-  the same moment both fetch, and the later list replaces the earlier. The cache is
-  per copy of the gateway. The approval check of a call reads the
+  the same moment both fetch, and the later list replaces the earlier, also when only
+  one of the two is the same for every caller, or the later one has no lifetime. The
+  cache is per copy of the gateway. The approval check of a call reads the
   same copy, so a change on a server is seen within 60 seconds.
 - The tool list. The servers a caller has grants on are read at the same time, each
   within the server's time limit. A server that fails or times out is left out and the
@@ -385,6 +386,8 @@ checked. `read_mcp_request` is also what the example servers read a request with
   A request that ends in an error the gateway did not expect is recorded as
   `gateway_failed`. A request that is cancelled, for example because the caller hung
   up, is recorded as `cancelled`. If it was a call, its server may already have acted.
+  The write of a last record is finished even if the request is cancelled during it,
+  and that record stays the request's last one.
   A record never holds arguments, a result, a key or a credential.
 
 ## Errors

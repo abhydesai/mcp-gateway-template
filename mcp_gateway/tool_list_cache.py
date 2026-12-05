@@ -29,6 +29,10 @@ class ToolListCache:
     ) -> None:
         """Keep the list until its lifetime ends, for the callers the server names."""
         seconds = min(tool_list.seconds_to_live, LONGEST_SECONDS_TO_LIVE)
+        # The later list replaces the earlier under either key, also when the later
+        # one is not kept, so `get` cannot serve the earlier list after it.
+        self._kept.pop((server_name, None), None)
+        self._kept.pop((server_name, caller), None)
         if not seconds > 0:
             return
         # A list the server does not mark as the same for every caller was made for

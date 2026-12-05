@@ -101,7 +101,9 @@ async def handle_mcp_request(
         raise
     except asyncio.CancelledError:
         # A cancelled call may already have reached its server, so it still gets its
-        # last record. `CancelledError` is not an `Exception`.
+        # last record. `CancelledError` is not an `Exception`. A request cancelled
+        # while one of the other two writes below runs is not caught here: that write
+        # is finished and is its last record.
         await _write_last_record(parts, so_far, "cancelled")
         raise
     await _write_last_record(parts, so_far, outcome)
@@ -257,7 +259,26 @@ def _record_of(
 async def _write_last_record(
     parts: GatewayParts, so_far: _RequestSoFar, outcome: Outcome
 ) -> None:
-    """Write the last record. A failing recorder is logged and does not stop the reply."""
+    """Write the last record to its end, also if the request is cancelled meanwhile."""
+    # The write runs as a task of its own, so cancelling the request does not stop it.
+    # It is started once: a request cancelled during it keeps the record being written
+    # and gets no second one.
+    write = asyncio.ensure_future(_write_or_log(parts, so_far, outcome))
+    cancelled = False
+    while not write.done():
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            # The request waits for its record, then ends as cancelled.
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
+
+
+async def _write_or_log(
+    parts: GatewayParts, so_far: _RequestSoFar, outcome: Outcome
+) -> None:
+    """Write the record. A failing recorder is logged and does not stop the reply."""
     try:
         await parts.recorder.record(_record_of(parts, so_far, outcome))
     except Exception:

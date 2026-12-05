@@ -1,4 +1,4 @@
-"""The last record of a tool call that is rate-limited, cancelled or not written."""
+"""The last record of a request that is rate-limited, cancelled or not written."""
 
 import asyncio
 from collections.abc import Mapping
@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from mcp_gateway.gateway_errors import RateLimitedError
+from mcp_gateway.gateway_errors import RateLimitedError, UnknownMethodError
 from mcp_gateway.gateway_types import CallRecord, ToolCallResult
 from mcp_gateway.handle_mcp_request import handle_mcp_request
 from tests.made_up_parts import (
@@ -105,3 +105,98 @@ async def test_a_call_cancelled_while_its_server_answers_is_recorded_as_cancelle
     allowed, last = gateway.recorder.records
     assert (allowed.outcome, last.outcome) == ("allowed", "cancelled")
     assert (last.request_id, last.tool_name) == (allowed.request_id, "get_note")
+
+
+@dataclass
+class RecorderThatPausesInALastRecord(RecordingCallRecorder):
+    """Pauses in the write of each record but `allowed`, until a test lets it go on."""
+
+    writing: asyncio.Event = field(default_factory=asyncio.Event)
+    may_finish: asyncio.Event = field(default_factory=asyncio.Event)
+    writes_started: list[str] = field(default_factory=list)
+
+    async def record(self, call: CallRecord) -> None:
+        if call.outcome != "allowed":
+            self.writes_started.append(call.outcome)
+            self.writing.set()
+            await self.may_finish.wait()
+        self.records.append(call)
+
+
+async def test_a_call_cancelled_while_its_last_record_is_written_keeps_that_record() -> (
+    None
+):
+    recorder = RecorderThatPausesInALastRecord()
+    gateway = MadeUpGateway(recorder=recorder)
+    call = asyncio.create_task(
+        handle_mcp_request(
+            gateway.parts,
+            KEY_OF_AGENT_FOR_ALICE,
+            *mcp_request("tools/call", name="notes__get_note"),
+        )
+    )
+    await recorder.writing.wait()
+
+    call.cancel()
+    recorder.may_finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await call
+
+    assert [record.outcome for record in recorder.records] == ["allowed", "ok"]
+    assert recorder.writes_started == ["ok"]
+
+
+async def test_a_refused_request_cancelled_in_its_last_record_keeps_that_record() -> None:
+    recorder = RecorderThatPausesInALastRecord()
+    gateway = MadeUpGateway(recorder=recorder)
+    request = asyncio.create_task(
+        handle_mcp_request(
+            gateway.parts, KEY_OF_AGENT_FOR_ALICE, *mcp_request("resources/list")
+        )
+    )
+    await recorder.writing.wait()
+
+    request.cancel()
+    recorder.may_finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+
+    assert [record.outcome for record in recorder.records] == ["unknown_method"]
+    assert recorder.writes_started == ["unknown_method"]
+
+
+async def test_a_refused_request_that_is_not_cancelled_still_gets_its_error() -> None:
+    recorder = RecorderThatPausesInALastRecord()
+    recorder.may_finish.set()
+    gateway = MadeUpGateway(recorder=recorder)
+
+    with pytest.raises(UnknownMethodError):
+        await handle_mcp_request(
+            gateway.parts, KEY_OF_AGENT_FOR_ALICE, *mcp_request("resources/list")
+        )
+
+    assert [record.outcome for record in recorder.records] == ["unknown_method"]
+
+
+async def test_a_call_cancelled_twice_still_gets_its_cancelled_record() -> None:
+    notes = ToolServerThatDoesNotAnswer()
+    recorder = RecorderThatPausesInALastRecord()
+    gateway = MadeUpGateway(notes=notes, recorder=recorder)
+    call = asyncio.create_task(
+        handle_mcp_request(
+            gateway.parts,
+            KEY_OF_AGENT_FOR_ALICE,
+            *mcp_request("tools/call", name="notes__get_note"),
+        )
+    )
+    await notes.reached.wait()
+    call.cancel()
+    await recorder.writing.wait()
+
+    call.cancel()
+    recorder.may_finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await call
+
+    assert [record.outcome for record in recorder.records] == ["allowed", "cancelled"]
+    assert recorder.writes_started == ["cancelled"]

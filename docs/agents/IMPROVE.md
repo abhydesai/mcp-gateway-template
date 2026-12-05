@@ -24,3 +24,6 @@ Add one line per mistake at the end: the date and what went wrong.
 - 2026-12-04: a change added a new path through existing code (`tools/call` in the
   request handler), and its tests left out rules the existing paths already held (the
   last record that cannot be written, the rate limit).
+- 2026-12-04: a value one request needs in two steps (the caller's credential, for the
+  list read of the approval check and for the call) was looked up in each step, so the
+  two steps could get different values.

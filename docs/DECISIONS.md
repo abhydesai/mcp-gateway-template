@@ -233,3 +233,10 @@ built.
   the later list replaces the earlier.
 - Rejected or not built: a lock per server and caller that makes the second request
   wait for the first fetch, which adds state to the cache for a rare case.
+
+### 2026-12-04: one review may spend up to $2.50
+
+- Why: the review tool's default of $2.00 stopped the review of a pull request of 18
+  files before it completed, and that review gave no findings. The cap is set in
+  `.ai-code-review.toml`.
+- Rejected or not built: keeping the default of $2.00.

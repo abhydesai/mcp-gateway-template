@@ -1,8 +1,9 @@
 panels/
 briefs/
 
-# The findings file of ai-code-review.
+# The findings file of ai-code-review, and the folder of reviewers' answers it saves.
 ai-code-review-findings.json
+ai-code-review-findings.answers/
 
 # Only the shared settings file under .claude/ is tracked.
 .claude/*

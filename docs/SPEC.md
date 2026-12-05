@@ -97,7 +97,9 @@ One request to `POST /mcp` takes this path:
 
 A `tools/call` takes these steps inside step 4:
 
-1. The tool name is split into the server and the tool.
+1. The tool name is split into the server and the tool. The split is made before
+   the rate limit, so that the record of a rate-limited call names its server and
+   tool. A name that does not split is refused here, after the rate limit.
 2. Access. The caller's grants are checked. A call without a grant is refused with the
    same answer as a tool that does not exist.
 3. Approval. The tool's definition on the server is compared with the approved copy. A
