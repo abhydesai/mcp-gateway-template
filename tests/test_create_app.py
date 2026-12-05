@@ -27,6 +27,10 @@ A_DISCOVER = mcp_request("server/discover")
 ERROR_CONTENT_TYPE = "application/json"
 
 
+class TimeoutOfOneServerClient(ServerTimeoutError):
+    """A server error of a server client's own kind."""
+
+
 def client_of(gateway: MadeUpGateway) -> httpx.AsyncClient:
     """A client that calls the app in process, with no network."""
     transport = httpx.ASGITransport(app=create_app(gateway.parts))
@@ -111,6 +115,34 @@ async def test_a_header_that_is_missing_or_disagrees_with_the_body_gets_400(
     assert [record.outcome for record in gateway.recorder.records] == ["invalid_request"]
 
 
+@pytest.mark.parametrize(
+    ("header", "first_value", "code"),
+    [
+        ("Mcp-Method", "tools/list", -32020),
+        ("Mcp-Method", "tools/call", -32020),
+        ("Mcp-Name", "notes__search_notes", -32020),
+        ("MCP-Protocol-Version", "2025-06-18", -32022),
+    ],
+)
+async def test_a_header_sent_twice_gets_400_and_reaches_no_server(
+    header: str, first_value: str, code: int
+) -> None:
+    gateway = MadeUpGateway()
+    headers, raw_body = mcp_request("tools/call", request_id=7, name="notes__get_note")
+    # The value that agrees with the body is sent last.
+    sent = [(header, first_value), *headers.items(), *WITH_KNOWN_KEY.items()]
+
+    async with client_of(gateway) as client:
+        response = await client.post(MCP_PATH, content=raw_body, headers=sent)
+
+    assert response.status_code == 400
+    assert is_a_json_rpc_error(response, code)
+    assert response.json()["id"] == 7
+    assert gateway.notes.calls == []
+    assert gateway.notes.listed_with == []
+    assert [record.outcome for record in gateway.recorder.records] == ["invalid_request"]
+
+
 async def test_the_error_for_an_unsupported_version_names_the_supported_ones() -> None:
     headers, raw_body = A_DISCOVER
 
@@ -169,6 +201,32 @@ def a_body_without_meta() -> bytes:
         (
             MadeUpGateway(
                 notes=MadeUpToolServer(fails_with=ServerFailedError(SERVER_REPLY))
+            ),
+            *A_CALL,
+            502,
+            -32603,
+            7,
+        ),
+        (
+            MadeUpGateway(
+                notes=MadeUpToolServer(
+                    fails_with=TimeoutOfOneServerClient(
+                        SERVER_REPLY, data={"reply": SERVER_REPLY}
+                    )
+                )
+            ),
+            *A_CALL,
+            504,
+            -32603,
+            7,
+        ),
+        (
+            MadeUpGateway(
+                notes=MadeUpToolServer(
+                    fails_with=ServerFailedError(
+                        SERVER_REPLY, data={"reply": SERVER_REPLY}
+                    )
+                )
             ),
             *A_CALL,
             502,
@@ -276,6 +334,8 @@ async def test_healthz_answers_ok_without_a_key_and_writes_no_record() -> None:
     ("method", "path", "status", "allow"),
     [
         ("GET", "/v1/tools", 404, set()),
+        # A path with a slash added is not served, and the caller is not redirected.
+        ("POST", "/mcp/", 404, set()),
         ("GET", MCP_PATH, 405, {"POST"}),
         ("DELETE", MCP_PATH, 405, {"POST"}),
         ("POST", "/healthz", 405, {"GET", "HEAD"}),

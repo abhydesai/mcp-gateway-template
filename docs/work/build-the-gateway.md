@@ -84,8 +84,7 @@ Checked against the published specification on 2026-12-04, for the steps that us
 
 ## Notes for the next session
 
-Steps 1 to 7 are merged. Step 8 is built on the branch `build-step-8`. Step 9 comes
-next.
+Steps 1 to 8 are merged. Step 9 comes next, on the branch `build-step-9`.
 
 - `GatewayParts` holds every part the handler uses: the caller directory, the access
   policy, the credentials, the approved tools, the tool servers, the tool list cache,

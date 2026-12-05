@@ -20,6 +20,10 @@ JSON object. `GET` and `DELETE` on `/mcp` get 405.
 | `params._meta` | Holds `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` |
 | `params.name` | On `tools/call`, a tool name as the gateway lists it |
 
+An `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header that is sent more than
+once is read as its values joined with a comma, as HTTP reads it. The joined text
+differs from the body, so the request is refused.
+
 The specification lets a client send a name that is not plain ASCII in `Mcp-Name` in a
 base64 form. The gateway does not read that form, because every tool name it serves is
 plain ASCII. A body that holds several requests, or a request with no `id`, is refused.
@@ -430,8 +434,9 @@ The `id` is the request's own when the gateway has read it, and `null` otherwise
 refused key, a body with no `id` the gateway can read, a path or a method the gateway
 does not serve, and an error the gateway did not expect. A 401 carries `WWW-Authenticate:
 Bearer`, and a 405 carries `Allow` with the methods the path takes. For a failed server
-the message is the gateway's own fixed text, whatever the server client put in its
-error.
+the message is the gateway's own fixed text and the error holds no `data`, whatever
+the server client put in its error. A path with a slash added, such as `/mcp/`, is a
+path the gateway does not serve, and the caller is not redirected.
 
 The error for an unsupported version also holds `data`, with the versions the gateway
 supports and the one the caller asked for, as the specification gives it:
