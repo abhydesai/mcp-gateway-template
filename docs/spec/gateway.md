@@ -12,12 +12,17 @@ JSON object. `GET` and `DELETE` on `/mcp` get 405.
 | Part of the request | Rule |
 |---|---|
 | `Authorization` | `Bearer <gateway key>`. Any other form is refused like a missing key |
-| `MCP-Protocol-Version` | `2026-07-28` |
+| `MCP-Protocol-Version` | `2026-07-28`, equal to the version in `params._meta` |
 | `Mcp-Method` | Equal to `method` in the body |
-| `Mcp-Name` | On `tools/call`, equal to `params.name` in the body |
+| `Mcp-Name` | On `tools/call`, equal to `params.name` in the body, as plain text |
+| `id` | A string or a whole number |
 | `method` | `server/discover`, `tools/list` or `tools/call` |
 | `params._meta` | Holds `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` |
 | `params.name` | On `tools/call`, a tool name as the gateway lists it |
+
+The specification lets a client send a name that is not plain ASCII in `Mcp-Name` in a
+base64 form. The gateway does not read that form, because every tool name it serves is
+plain ASCII. A body that holds several requests, or a request with no `id`, is refused.
 
 The answers:
 
@@ -366,8 +371,10 @@ a stack trace.
 | Cause | Status | JSON-RPC `code` |
 |---|---|---|
 | Missing or unknown gateway key | 401 | -32600 |
-| A body that is not one JSON-RPC request, or a missing `_meta` field | 400 | -32602 |
-| A missing or unsupported `MCP-Protocol-Version` | 400 | -32022 |
+| A body that is not valid JSON | 400 | -32700 |
+| A body that is JSON and is not one JSON-RPC request | 400 | -32600 |
+| `params` without the `_meta` fields, or a tool call without a name | 400 | -32602 |
+| An `MCP-Protocol-Version` other than `2026-07-28` | 400 | -32022 |
 | A header that is missing or disagrees with the body | 400 | -32020 |
 | A method the gateway does not answer | 404 | -32601 |
 | A tool that does not exist, has no grant or is not approved | 400 | -32602 |
@@ -378,8 +385,17 @@ a stack trace.
 | A path the gateway does not serve | 404 | -32601 |
 | A method the path does not take | 405 | -32601 |
 
-The status for an unknown tool and the statuses for the gateway's own refusals are to be
-checked against the published specification before the endpoint is built.
+The error for an unsupported version also holds `data`, with the versions the gateway
+supports and the one the caller asked for, as the specification gives it:
+`{"supported": ["2026-07-28"], "requested": "..."}`.
+
+These rows were checked against the published specification. It fixes the status and the
+code for a wrong version, a header that is missing or disagrees, a missing `_meta` field
+and an unknown method. It gives the code and no status for a body that is not valid
+JSON, a body that is not a request and an unknown tool, and 400 is the gateway's choice
+for them. It gives 401 for a missing or wrong token and no JSON-RPC body, so that code
+is the gateway's choice, and so are the status and the code of the rate limit, the
+record and the server failures.
 
 ## The example servers
 

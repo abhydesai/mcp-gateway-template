@@ -1,5 +1,7 @@
 """The errors the gateway raises: one for unusable settings, one per refused request."""
 
+from collections.abc import Mapping
+
 
 class SettingsError(Exception):
     """A settings or approved tools file the gateway cannot use, with the entry named."""
@@ -11,9 +13,11 @@ class GatewayError(Exception):
     status: int
     code: int
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, data: Mapping[str, object] | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.data = data  # sent as `error.data` when the specification names one
+        self.request_id: str | int | None = None  # the request's `id`, once it is read
 
 
 class InvalidGatewayKeyError(GatewayError):
@@ -21,7 +25,19 @@ class InvalidGatewayKeyError(GatewayError):
     code = -32600
 
 
+class InvalidJsonError(GatewayError):
+    status = 400
+    code = -32700
+
+
 class InvalidRequestError(GatewayError):
+    """A body that is JSON and is not one JSON-RPC request."""
+
+    status = 400
+    code = -32600
+
+
+class InvalidParamsError(GatewayError):
     status = 400
     code = -32602
 

@@ -24,7 +24,7 @@ Stage 1:
       `check` job passes on GitHub.
 - [x] 2. The types, the errors, the settings loader and the approved tools file loader.
       Proof: rule 24, and rule 11 for the printed form of the settings.
-- [ ] 3. Reading an MCP request: the version, the headers against the body, the
+- [x] 3. Reading an MCP request: the version, the headers against the body, the
       JSON-RPC body. Proof: rule 22 on the function, and each refused body.
 - [ ] 4. The request handler with made-up parts: the key, the request check, the method
       choice, `server/discover` and the last record. Proof: rules 1, 2 (one record), 3,
@@ -64,14 +64,29 @@ Stage 4:
 
 ## Open questions
 
-- The HTTP status for an unknown tool and for the gateway's own refusals, and the exact
-  field names of `server/discover` and of a result that asks for more input, to be
-  checked against the published specification before steps 3 and 8.
+- A tool can mark a parameter with `x-mcp-header` in its `inputSchema`. A client must
+  then repeat that parameter in an `Mcp-Param-<name>` header, and a server refuses a
+  call where the header is missing. Decide before step 5 how the gateway sends these
+  headers to the server: pass on the ones the caller sent, or make them from the call's
+  arguments and the approved definition. `ToolServer.call_tool` takes no headers today.
+
+Checked against the published specification on 2026-12-04, for the steps that use them:
+
+- Every result holds `resultType`, which is `complete` or `input_required`. A result
+  with no `resultType` counts as `complete`.
+- The `server/discover` result holds `resultType`, `supportedVersions`, `capabilities`,
+  `ttlMs` and `cacheScope`, and may hold `instructions`. The server's name and version
+  go in `_meta` under `io.modelcontextprotocol/serverInfo`.
+- The `tools/list` result holds `resultType`, `tools`, `ttlMs`, `cacheScope` (`public`
+  or `private`) and, when more pages follow, `nextCursor`. The next page is asked for
+  with `params.cursor`.
+- A result that asks for more input holds `inputRequests`, `requestState` or both. The
+  caller sends the call again with a new `id`, with `params.inputResponses` and with
+  `params.requestState` as it came.
+- A client sends `Accept: application/json, text/event-stream`, and a server answers a
+  request with either kind.
 
 ## Notes for the next session
 
-Step 1 is done and merged. Step 2 is built on the branch `build-steps-2-to-4`. Step 3
-comes next, on the same branch, after the open question above is checked.
-
-The error classes in `mcp_gateway/gateway_errors.py` hold the statuses of the errors
-table as it stands. If the check before step 3 changes a status, change it there too.
+Step 1 is done and merged. Steps 2 and 3 are built on the branch `build-steps-2-to-4`,
+with the workflow that runs `ai-code-review` on every pull request. Step 4 comes next.
