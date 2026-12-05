@@ -226,3 +226,10 @@ built.
   record names the server and the tool, so a tool a server removed can be found.
 - Rejected or not built: `not_approved` for every granted tool that is not served,
   which records a tool the server does not have as waiting for approval.
+
+### 2026-12-04: two requests that miss the tool list cache at once both fetch
+
+- Why: the second fetch costs one more list read on a server and nothing else, and
+  the later list replaces the earlier.
+- Rejected or not built: a lock per server and caller that makes the second request
+  wait for the first fetch, which adds state to the cache for a rare case.

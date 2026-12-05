@@ -172,11 +172,13 @@ async def _call_tool(
         raise _unknown_tool(so_far, "unknown_tool")
     if not await parts.access.may_call(so_far.caller, tool):
         raise _unknown_tool(so_far, "refused")
+    # Looked up once, so the list of the approval check is read with the credential
+    # the call is sent with.
+    credential = await parts.credentials.credential_for(so_far.caller, tool.server_name)
     # After the access check, so a caller with no grant has no list read for it.
-    not_served_as = await why_a_call_is_not_served(parts, so_far.caller, tool)
+    not_served_as = await why_a_call_is_not_served(parts, so_far.caller, tool, credential)
     if not_served_as is not None:
         raise _unknown_tool(so_far, not_served_as)
-    credential = await parts.credentials.credential_for(so_far.caller, tool.server_name)
     try:
         await parts.recorder.record(_record_of(parts, so_far, "allowed"))
     except Exception:

@@ -16,7 +16,10 @@ async def approved_tools_of(
     parts: GatewayParts, caller: Caller, server_name: str
 ) -> tuple[Tool, ...]:
     """Return the tools the server lists for the caller that equal their approved copy."""
-    tool_list = await _tool_list_of(parts, caller, server_name)
+    tool_list = parts.tool_lists.get(server_name, caller, parts.clock.now())
+    if tool_list is None:
+        credential = await parts.credentials.credential_for(caller, server_name)
+        tool_list = await _fetch_and_keep(parts, caller, server_name, credential)
     return tuple(
         [
             tool
@@ -27,14 +30,17 @@ async def approved_tools_of(
 
 
 async def why_a_call_is_not_served(
-    parts: GatewayParts, caller: Caller, tool: ToolName
+    parts: GatewayParts, caller: Caller, tool: ToolName, credential: str | None
 ) -> Literal["unknown_tool", "not_approved"] | None:
     """Return None for a tool the server lists as approved, or the outcome of its call.
 
     A list that cannot be read raises the server's failure, so the call is not sent
-    without the check.
+    without the check. `credential` is the one the call is sent with, so the list is
+    read and the call is sent under the same credential.
     """
-    tool_list = await _tool_list_of(parts, caller, tool.server_name)
+    tool_list = parts.tool_lists.get(tool.server_name, caller, parts.clock.now())
+    if tool_list is None:
+        tool_list = await _fetch_and_keep(parts, caller, tool.server_name, credential)
     approvals = [
         await _approval_of(parts, tool.server_name, listed)
         for listed in tool_list.tools
@@ -45,17 +51,16 @@ async def why_a_call_is_not_served(
     return None if "approved" in approvals else "not_approved"
 
 
-async def _tool_list_of(
-    parts: GatewayParts, caller: Caller, server_name: str
+async def _fetch_and_keep(
+    parts: GatewayParts, caller: Caller, server_name: str, credential: str | None
 ) -> ToolList:
-    """Return the server's list for the caller, from the cache or fetched and kept."""
-    kept = parts.tool_lists.get(server_name, caller, parts.clock.now())
-    if kept is not None:
-        return kept
-    credential = await parts.credentials.credential_for(caller, server_name)
+    """Fetch the server's list for the caller, keep it and log each withheld tool."""
     # Two requests that miss at the same moment both fetch, and the later list
     # replaces the earlier. A fetch that raises keeps nothing.
     tool_list = await parts.tool_servers[server_name].list_tools(credential)
+    # Kept before the approval lookups below, so the time they take does not add to
+    # the list's lifetime.
+    parts.tool_lists.put(server_name, caller, tool_list, parts.clock.now())
     for tool in tool_list.tools:
         approval = await _approval_of(parts, server_name, tool)
         if approval != "approved":
@@ -66,7 +71,6 @@ async def _tool_list_of(
                 tool.name,
                 approval,
             )
-    parts.tool_lists.put(server_name, caller, tool_list, parts.clock.now())
     return tool_list
 
 

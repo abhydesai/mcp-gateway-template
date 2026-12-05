@@ -341,12 +341,15 @@ checked. `read_mcp_request` is also what the example servers read a request with
   sent to a server, and a credential is never sent to a caller. Two callers with
   different credentials on one server see that server's data differently, by the
   server's own rules. A caller with no grant on a server has no credential for it, and
-  the gateway does not fall back to another caller's.
+  the gateway does not fall back to another caller's. A call looks its credential up
+  once, and uses it for the list read of the approval check and for the call.
 - The tool list cache. A server's tool list is fetched with the caller's credential,
   each page followed to the end, and kept in memory for the lifetime the server gives,
-  up to 60 seconds. A list the server marks as the same for every caller is kept once
-  for the server. Any other list is kept for that caller only. A failed fetch is not
-  kept. The cache is per copy of the gateway. The approval check of a call reads the
+  up to 60 seconds, counted from when the server returned it. A list the server marks
+  as the same for every caller is kept once for the server. Any other list is kept for
+  that caller only. A failed fetch is not kept. Two requests that miss the cache at
+  the same moment both fetch, and the later list replaces the earlier. The cache is
+  per copy of the gateway. The approval check of a call reads the
   same copy, so a change on a server is seen within 60 seconds.
 - The tool list. The servers a caller has grants on are read at the same time, each
   within the server's time limit. A server that fails or times out is left out and the

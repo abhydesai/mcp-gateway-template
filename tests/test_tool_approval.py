@@ -1,6 +1,8 @@
 """Approved tools on the list and on a call: rule 8, and a tool the server lacks."""
 
+import dataclasses
 import logging
+from dataclasses import dataclass, field
 
 import pytest
 
@@ -10,7 +12,7 @@ from mcp_gateway.gateway_errors import (
     ServerTimeoutError,
     UnknownToolError,
 )
-from mcp_gateway.gateway_types import Grant, Outcome, Tool, ToolName
+from mcp_gateway.gateway_types import Caller, Grant, Outcome, Tool, ToolName
 from mcp_gateway.handle_mcp_request import handle_mcp_request
 from tests.made_up_parts import (
     A_TOOL_SCHEMA,
@@ -247,3 +249,27 @@ async def test_a_call_that_fails_an_earlier_check_reads_no_tool_list(
         )
 
     assert (gateway.notes.listed_with, gateway.glossary.listed_with) == ([], [])
+
+
+@dataclass
+class CredentialsThatChangeAtEachLookup:
+    lookups: list[str] = field(default_factory=list)
+
+    async def credential_for(self, caller: Caller, server_name: str) -> str | None:
+        self.lookups.append(f"token-of-lookup-{len(self.lookups) + 1}")
+        return self.lookups[-1]
+
+
+async def test_a_call_looks_its_credential_up_once_for_the_list_and_the_call() -> None:
+    gateway = MadeUpGateway()
+    credentials = CredentialsThatChangeAtEachLookup()
+
+    await handle_mcp_request(
+        dataclasses.replace(gateway.parts, credentials=credentials),
+        KEY_OF_AGENT_FOR_BOB,
+        *mcp_request("tools/call", name="notes__get_note"),
+    )
+
+    assert credentials.lookups == ["token-of-lookup-1"]
+    assert gateway.notes.listed_with == ["token-of-lookup-1"]
+    assert [call.credential for call in gateway.notes.calls] == ["token-of-lookup-1"]

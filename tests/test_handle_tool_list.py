@@ -12,19 +12,22 @@ from mcp_gateway.gateway_errors import (
     ServerFailedError,
     ServerTimeoutError,
 )
-from mcp_gateway.gateway_types import ToolList
+from mcp_gateway.gateway_types import ToolList, ToolName
 from mcp_gateway.handle_mcp_request import handle_mcp_request
 from tests.made_up_parts import (
+    APPROVED_DEFINITIONS,
     GLOSSARY_TOOLS,
     KEY_OF_AGENT_FOR_ALICE,
     KEY_OF_AGENT_FOR_BOB,
     KEY_OF_AGENT_FOR_NOBODY,
     NOTES_TOOLS,
     MadeUpAccessPolicy,
+    MadeUpApprovedTools,
     MadeUpGateway,
     MadeUpToolServer,
     RecordingCallRecorder,
     RecordingRateLimiter,
+    SettableClock,
     mcp_request,
 )
 
@@ -164,6 +167,30 @@ async def test_a_list_is_kept_for_60_seconds_at_most_whatever_the_server_gives()
     for seconds_later in (0.0, 59.0, 61.0):
         gateway.clock.time = 1000.0 + seconds_later
         await names_listed(gateway, KEY_OF_AGENT_FOR_BOB)
+
+    assert len(gateway.notes.listed_with) == 2
+
+
+@dataclass
+class ApprovedToolsThatTakeTenSecondsALookup(MadeUpApprovedTools):
+    clock: SettableClock = field(default_factory=SettableClock)
+
+    async def approved_definition(self, tool: ToolName) -> Mapping[str, object] | None:
+        self.clock.time += 10.0
+        return await super().approved_definition(tool)
+
+
+async def test_a_lists_lifetime_starts_when_the_server_returns_the_list() -> None:
+    clock = SettableClock()
+    gateway = MadeUpGateway(
+        notes=MadeUpToolServer(seconds_to_live=30.0),
+        approved=ApprovedToolsThatTakeTenSecondsALookup(APPROVED_DEFINITIONS, clock),
+        clock=clock,
+    )
+
+    await names_listed(gateway, KEY_OF_AGENT_FOR_BOB)
+    clock.time = 1000.0 + 31.0
+    await names_listed(gateway, KEY_OF_AGENT_FOR_BOB)
 
     assert len(gateway.notes.listed_with) == 2
 

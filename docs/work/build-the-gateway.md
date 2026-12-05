@@ -99,6 +99,8 @@ next.
 - `ToolServer` has no way yet to hand back a JSON-RPC error from a server, which the
   spec passes on to the caller with the server's code. Step 9 builds it with the
   server client.
+- `_granted_tools_of` logs a list read that failed with the error's own text. Step 9
+  checks rule 11 on that log line with the server client's errors.
 - The record of a tool call that is rate-limited names its server and its tool, because
   the name is split before the rate limit.
 - The handler returns the whole JSON-RPC response, with `jsonrpc`, `id` and `result`.
