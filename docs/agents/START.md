@@ -32,14 +32,16 @@ the answers.
 
 ## 2. Run the gateway as it is
 
-Follow "Try the example" and "Send a request" in `README.md`. Do not go on until a
-list and a call are answered for each of the three callers and the record lines are
-printed. This shows the person what they start from: two people who get their own
-notes from the same tool, and a caller that is refused a tool it has no grant on.
+Follow "Try the example" and "Send a request" in `README.md`. Ask the person to fill
+in `.env`, here and wherever a later step needs a value in it. Do not ask for a key or
+a credential in the conversation. Do not go on until a list and a call are answered
+for each of the three callers and the record lines are printed. This shows the person
+what they start from: two people who get their own notes from the same tool, and a
+caller that is refused a tool it has no grant on.
 
-If one of the person's servers speaks revision 2026-07-28, also follow "Put your own
-server behind the gateway" with it. This shows that the server's URL and credential
-work, and what its approved tools file looks like.
+If one of the person's servers speaks revision 2026-07-28, stop the example's gateway
+and follow "Put your own server behind the gateway" with it. This shows that the
+server's URL and credential work, and what its approved tools file looks like.
 
 ## 3. Agree what changes
 
@@ -74,6 +76,9 @@ replaced in `build_gateway_parts` in `mcp_gateway/gateway_from_settings.py`.
   [mcp-gateway-template](https://github.com/abhydesai/mcp-gateway-template), version"
   followed by the version in the template's `CHANGELOG.md`. Write the answers on the
   way of working under "Before the merge" and "Commits and pushes".
+- `.github/workflows/review-pull-requests.yaml`: if `ai-code-review` reviews each
+  change, ask the person to add the two secrets `docs/agents/REVIEW.md` names to the
+  repo. If it does not, delete the file.
 - `docs/SPEC.md`: rewrite "What the app does" for this gateway. Keep the rest, and
   update it in each change that alters how the gateway works.
 - `docs/DECISIONS.md`: keep it. Its entries say why the gateway works as it does. Add
@@ -89,13 +94,14 @@ replaced in `build_gateway_parts` in `mcp_gateway/gateway_from_settings.py`.
   reads the definitions before the commit, because the gateway serves what the file
   holds.
 - `examples/`: keep it. The tests of rule 28 in `docs/spec/gateway.md` run on it.
-- `LICENSE`: add it if the person names a license.
-
-Run `npm run check`, then ask the person to commit and push. Wait until the `check` job
-has passed on GitHub.
+- `LICENSE`: keep the template's MIT text, which asks to stay with a copy of the
+  template. If the person names a license for their own work, add it beside it.
 
 ## 5. Plan the first change and delete this file
 
 If step 3 named anything to build, create the file for the first piece of work in
-`docs/work/`, as `docs/work/README.md` describes. Then delete this file and the
-"Starting your own gateway" section of `AGENTS.md`.
+`docs/work/`, as `docs/work/README.md` describes. Then delete this file, its row in the
+files table of `README.md` and the "Starting your own gateway" section of `AGENTS.md`.
+
+Run `npm run check`, then ask the person to commit and push. Wait until the `check` job
+has passed on GitHub.
