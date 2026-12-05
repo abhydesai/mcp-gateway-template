@@ -20,6 +20,25 @@ The diagram follows one tool call. A request to list tools takes the same first 
 then reads the tool list of each server the caller has a grant on and returns the tools
 that are both granted and approved. The steps are described in `docs/SPEC.md`.
 
+## Make it your own
+
+1. Create a new repo from this one, under your gateway's own name.
+2. Open a coding agent in the repo and say what the gateway is for.
+
+The agent then follows `docs/agents/START.md`. It takes these steps, which you can also
+take by hand:
+
+1. It asks about the use: the MCP servers that go behind the gateway, the agents that
+   will call it and the people they act for, how a caller proves who it is, how many
+   copies will run, and what you need to know about calls afterwards.
+2. It runs the gateway as it is, with the two example servers.
+3. It compares your answers with what is built, and lists which parts your use needs
+   replaced or added. You agree the list before any code changes. For many uses the
+   list is empty and only the settings and the approved tools file change.
+4. It makes the repo yours: the name, the README, the spec's overview, the changelog,
+   your own `gateway.toml` and your own approved tools file.
+5. It plans the first piece of work, if there is one.
+
 ## Try the example
 
 `examples/` holds two MCP servers for trying the gateway on one machine, and the
@@ -41,8 +60,8 @@ The example needs Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
    cp .env.example .env
    ```
 
-2. In `.env`, make up a value for each of the first six variables. `.env` is
-   git-ignored.
+2. In `.env`, make up a different value for each of the first six variables. `.env`
+   is git-ignored.
 3. Start the two servers and the gateway, each in its own terminal:
 
    ```sh
@@ -76,6 +95,7 @@ headers repeat what the body says. This one lists the caller's tools:
 curl http://127.0.0.1:8000/mcp \
   -H "Authorization: Bearer <the gateway key of the caller>" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -H "MCP-Protocol-Version: 2026-07-28" \
   -H "Mcp-Method: tools/list" \
   -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": {
@@ -90,6 +110,7 @@ header:
 curl http://127.0.0.1:8000/mcp \
   -H "Authorization: Bearer <the gateway key of the caller>" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -H "MCP-Protocol-Version: 2026-07-28" \
   -H "Mcp-Method: tools/call" \
   -H "Mcp-Name: notes__search_notes" \
@@ -148,7 +169,8 @@ The server must speak revision 2026-07-28 of MCP over Streamable HTTP.
 
    The command writes each tool's definition to `approved_tools.json` and prints which
    tools were added, changed and removed. Review the file like any other change. A
-   tool the server adds or changes later is withheld until the command is run again.
+   tool the server adds or changes later is withheld until the command is run again
+   and the gateway is started again, because the gateway reads the file at its start.
 4. Start the gateway. It reads `./gateway.toml` unless `GATEWAY_CONFIG` names another
    file:
 
@@ -194,6 +216,7 @@ work in the repo.
 | `.env.example` | The names of the keys and credentials read from the environment |
 | `examples/` | The two example servers, their settings and their approved tools file |
 | `AGENTS.md` | How to work in this repo |
+| `docs/agents/START.md` | The steps an agent follows once to make the gateway your own |
 | `docs/SPEC.md` | How the gateway works, what is built and what is not |
 | `docs/spec/gateway.md` | The request path in detail: types, swap points, settings, errors, rules |
 | `docs/DECISIONS.md` | What was chosen and what was turned down |

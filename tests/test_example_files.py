@@ -3,6 +3,8 @@
 import shutil
 from pathlib import Path
 
+from examples.glossary_server import create_glossary_app
+from examples.notes_server import create_notes_app
 from mcp_gateway.gateway_settings import load_gateway_config
 
 REPO = Path(__file__).parent.parent
@@ -37,6 +39,12 @@ def test_the_settings_of_the_example_servers_load_with_the_same_names() -> None:
     )
 
     assert [server.name for server in config.servers] == ["notes", "glossary"]
+
+
+def test_both_example_servers_start_with_the_names_the_example_env_file_holds() -> None:
+    # A server stops its start when a variable it reads is not set.
+    assert create_notes_app(made_up_environment())
+    assert create_glossary_app(made_up_environment())
 
 
 def test_the_example_env_file_holds_names_and_no_value() -> None:
