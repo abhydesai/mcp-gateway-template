@@ -527,7 +527,9 @@ deployed, and the gateway's package does not import them.
 Each server is a Starlette app that Uvicorn starts, the notes server on port 8101 and
 the glossary server on port 8102. `examples/mcp_server_over_http.py` holds what both
 share: `POST /mcp`, which answers `tools/list` and `tools/call` and gives 401 to a
-credential the server does not know. The notes are fixed and held in memory, so the example
+credential the server does not know. The 401 carries `WWW-Authenticate: Bearer`, and
+the error for a wrong protocol version holds the supported and the requested
+versions. The notes are fixed and held in memory, so the example
 leaves no file. A call a tool cannot answer, such as a note that
 does not exist, is a result with `isError`.
 

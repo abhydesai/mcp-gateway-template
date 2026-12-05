@@ -41,8 +41,8 @@ The example needs Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
    cp .env.example .env
    ```
 
-2. In `.env`, make up a value for each of the first six variables. `.env` is
-   git-ignored.
+2. In `.env`, make up a different value for each of the first six variables. `.env`
+   is git-ignored.
 3. Start the two servers and the gateway, each in its own terminal:
 
    ```sh
@@ -76,6 +76,7 @@ headers repeat what the body says. This one lists the caller's tools:
 curl http://127.0.0.1:8000/mcp \
   -H "Authorization: Bearer <the gateway key of the caller>" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -H "MCP-Protocol-Version: 2026-07-28" \
   -H "Mcp-Method: tools/list" \
   -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": {
@@ -90,6 +91,7 @@ header:
 curl http://127.0.0.1:8000/mcp \
   -H "Authorization: Bearer <the gateway key of the caller>" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -H "MCP-Protocol-Version: 2026-07-28" \
   -H "Mcp-Method: tools/call" \
   -H "Mcp-Name: notes__search_notes" \
@@ -129,11 +131,13 @@ the errors.
 
 The server must speak revision 2026-07-28 of MCP over Streamable HTTP.
 
-1. Copy the example settings, and start an approved tools file that approves nothing:
+1. Copy the example settings, and start an approved tools file that approves nothing.
+   Copy `.env.example` to `.env` too, if you have no `.env` yet:
 
    ```sh
    cp gateway.example.toml gateway.toml
    echo '{}' > approved_tools.json
+   cp .env.example .env
    ```
 
 2. In `gateway.toml`, set the server's name and URL, the caller, and the tools of the
@@ -148,7 +152,8 @@ The server must speak revision 2026-07-28 of MCP over Streamable HTTP.
 
    The command writes each tool's definition to `approved_tools.json` and prints which
    tools were added, changed and removed. Review the file like any other change. A
-   tool the server adds or changes later is withheld until the command is run again.
+   tool the server adds or changes later is withheld until the command is run again
+   and the gateway is started again, because the gateway reads the file at its start.
 4. Start the gateway. It reads `./gateway.toml` unless `GATEWAY_CONFIG` names another
    file:
 
