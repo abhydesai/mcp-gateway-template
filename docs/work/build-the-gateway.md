@@ -104,7 +104,7 @@ Checked on 2026-12-05, for the server client:
 
 ## Notes for the next session
 
-Steps 1 to 10 are merged. Step 11 is built on the branch `build-step-11`. Step 12
+Steps 1 to 11 are merged. Step 12 is built on the branch `build-step-12`. Step 13
 comes next.
 
 - `approve_tools` in `mcp_gateway/approve_tools.py` takes the `httpx` client, so the

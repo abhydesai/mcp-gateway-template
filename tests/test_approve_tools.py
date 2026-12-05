@@ -101,6 +101,47 @@ async def test_a_list_equal_to_the_file_changes_nothing_whatever_its_order(
     assert file.read_text() == written_first
 
 
+async def test_two_servers_approved_in_a_row_with_one_loaded_config_both_stay(
+    tmp_path: Path,
+) -> None:
+    config = config_in(tmp_path)
+    file = config.approved_tools_file
+    look_up_term_with_new_words = LOOK_UP_TERM | {"description": "Look up a term."}
+
+    await approve_tools(
+        config, "notes", AGENT_FOR_BOB, file, client_of_a_server_that_lists([DELETE_NOTE])
+    )
+    changes = await approve_tools(
+        config,
+        "glossary",
+        AGENT_FOR_ALICE,
+        file,
+        client_of_a_server_that_lists([look_up_term_with_new_words]),
+    )
+
+    assert changes == ApprovalChanges(added=(), changed=("look_up_term",), removed=())
+    assert load_approved_tools_file(file) == {
+        "notes": {"delete_note": DELETE_NOTE},
+        "glossary": {"look_up_term": look_up_term_with_new_words},
+    }
+
+
+async def test_the_changes_are_told_against_the_file_as_it_is_at_the_write(
+    tmp_path: Path,
+) -> None:
+    config = config_in(tmp_path)
+    file = config.approved_tools_file
+    await approve_tools(
+        config, "notes", AGENT_FOR_BOB, file, client_of_a_server_that_lists([DELETE_NOTE])
+    )
+
+    changes = await approve_tools(
+        config, "notes", AGENT_FOR_BOB, file, client_of_a_server_that_lists([DELETE_NOTE])
+    )
+
+    assert changes == ApprovalChanges(added=(), changed=(), removed=())
+
+
 @pytest.mark.parametrize(
     "name",
     [

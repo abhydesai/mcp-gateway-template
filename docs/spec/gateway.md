@@ -341,8 +341,10 @@ async def approve_tools(
 ) -> ApprovalChanges: ...
 ```
 
-`approve_tools` returns the names of the added, changed and removed tools, and raises
-`ApprovalError` when it writes nothing. The command prints them.
+`approve_tools` returns the names of the added, changed and removed tools, and the
+command prints them. It reads the approved tools file again at the time of the write.
+It raises `ApprovalError` for what it refuses, and a server that fails or does not
+answer in time raises its own `GatewayError`. In both cases it writes nothing.
 
 `GatewayParts` holds one `ToolServer` per server name, the tool list cache and one
 implementation of each other swap point. The request handler takes the body as bytes and
