@@ -9,18 +9,6 @@ When the work is large and built in stages, suggest to the person a review at th
 each stage, and do not wait for the end of the work. Reviewers given too much to read at
 once can make mistakes.
 
-## On a pull request
-
-`.github/workflows/review-pull-requests.yaml` runs the review on each new commit of a
-pull request into `main`. It is copied unchanged from `ai-code-review`, and needs
-`OPENROUTER_API_KEY` and `ANTHROPIC_API_KEY` in the repo's Actions secrets. It posts one
-review that only comments, and sets a status named `AI code review` that is a success
-only when the gate passed. A draft pull request and a pull request from a fork are
-skipped.
-
-Each commit pushed to an open pull request starts a paid review, so push when the change
-is complete and `npm run check` passes.
-
 ## Run the review by hand
 
 The review reads committed files only, so ask the person to commit the change first. A
@@ -47,8 +35,6 @@ PASS or FAIL with the reasons.
 Fix every `critical`, run `npm run check` again, and run both commands again with the same
 findings file, until `gate` prints PASS. If the review did not complete, or `gate` fails
 on the round cap, stop and tell the person. Then follow `docs/agents/IMPROVE.md`.
-
-On a pull request, push the fix and the workflow reviews the new commit.
 
 The person may choose to merge without another round when every `critical` is fixed.
 `gate` still prints FAIL in that case, so say in the pull request what was fixed and why

@@ -76,9 +76,6 @@ replaced in `build_gateway_parts` in `mcp_gateway/gateway_from_settings.py`.
   [mcp-gateway-template](https://github.com/abhydesai/mcp-gateway-template), version"
   followed by the version in the template's `CHANGELOG.md`. Write the answers on the
   way of working under "Before the merge" and "Commits and pushes".
-- `.github/workflows/review-pull-requests.yaml`: if `ai-code-review` reviews each
-  change, ask the person to add the two secrets `docs/agents/REVIEW.md` names to the
-  repo. If it does not, delete the file.
 - `docs/SPEC.md`: rewrite "What the app does" for this gateway. Keep the rest, and
   update it in each change that alters how the gateway works.
 - `docs/DECISIONS.md`: keep it. Its entries say why the gateway works as it does. Add

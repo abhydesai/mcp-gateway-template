@@ -312,3 +312,12 @@ built.
 - Rejected or not built: a `gateway.example.toml` that repeats the example's two
   servers and three callers. It would work against the example servers at once, and
   the same settings would live in two files that can drift apart.
+
+### 2026-12-05: the review runs by hand, not from a workflow on each pull request
+
+- Why: a repo made from the template inherits the workflow, and without the two model
+  keys in its Actions secrets the review fails on the first pull request. The review
+  by hand in `docs/agents/REVIEW.md` is the one path. This replaces the entry of
+  2026-12-04 on the workflow.
+- Rejected or not built: keeping the workflow; a guard that skips the review when the
+  keys are missing.
