@@ -12,6 +12,27 @@ It is a template, not a finished product. It builds the least that makes a gatew
 puts each part that differs between uses behind a swap point, and lists what it leaves
 out and where each would attach.
 
+## What it does
+
+- **One endpoint for every agent.** An agent connects to the gateway as if it were one
+  MCP server and sees the tools of every server behind it, each name prefixed with its
+  server's name.
+- **A key per caller.** A caller is an agent, and optionally the person it acts for.
+- **Grants.** Each caller is granted whole servers or named tools, and nothing by
+  default. The grant is checked when the tools are listed and again on every call.
+- **Approved tools.** A tool whose definition is new or changed is withheld until a
+  person approves it. A command writes the approved tools file from a server's tool list.
+- **A credential per caller and server.** The gateway reaches each server under a
+  credential chosen for the caller, so the server's own permissions decide which data
+  comes back.
+- **Call records.** A record that a call was allowed is written before the call is sent.
+- **Limits.** Each caller has a rate limit, and each server a time limit.
+- **Two example servers**, so the gateway can be tried on a fresh clone.
+
+It does not sign callers in through an identity provider, and it serves tools only, not
+resources or prompts. The full list of what is left out is in the
+["Not built" table of `docs/SPEC.md`](docs/SPEC.md#not-built-and-where-each-attaches).
+
 ## How it works
 
 ![The path of one tool call through the gateway](docs/images/architecture.svg)
