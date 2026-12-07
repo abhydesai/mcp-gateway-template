@@ -222,6 +222,15 @@ What the template leaves out, such as sign-in through an identity provider and a
 credential per person obtained with OAuth, is listed with where each would attach in
 the ["Not built" table of `docs/SPEC.md`](docs/SPEC.md#not-built-and-where-each-attaches).
 
+## At scale
+
+The gateway runs as one process and keeps the rate limit and the tool list cache in its
+memory, so the first break comes with a second copy, at any load: each copy gives a
+caller its own rate limit, and each keeps its own tool lists. The breaks that follow, as
+callers, servers, requests and copies grow, are listed in order with their fix and where
+it attaches in
+["At scale" in `docs/SPEC.md`](docs/SPEC.md#at-scale-what-breaks-first-and-where-the-fix-attaches).
+
 ## Change the template
 
 `npm run check` runs the formatter check, the linter, the type checker, the secrets
