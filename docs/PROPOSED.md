@@ -22,9 +22,3 @@ fix or a change that someone raised and that may or may not be done.
 ```
 
 ## List
-
-### 2026-12-17: the spec and the README say that the gateway controls access only when a server refuses calls that do not come through it
-
-- Why: an agent that can reach a server directly, and is accepted there, passes no
-  grant, no approval and no record. A team could pass every test of the gateway and not
-  have the control it expects.

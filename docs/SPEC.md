@@ -22,6 +22,10 @@ tools. It serves only tools whose definitions a person has approved. It decides 
 which identity a call reaches a server, so that the server's own permissions decide which
 data the caller gets. And it records every call before the call is made.
 
+The gateway controls access only when each server refuses calls that do not come
+through it. An agent that reaches a server directly, and is accepted there, passes no
+grant, no approval and no record.
+
 The project is a template. Someone starts from it and changes it for their own use, so it
 builds little, puts each part that differs between uses behind a swap point, and lists
 what it leaves out and where each would attach.

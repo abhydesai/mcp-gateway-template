@@ -12,6 +12,8 @@ the same day adds a number, as in `2026-12-04.1`.
   breaks first as the gateway grows, the sign of it, and where each fix attaches.
 - A code of conduct, a contributing guide, a security policy, issue forms and a pull
   request template, from agent-repo-template 2026-12-06.1.
+- `docs/SPEC.md` and the README say that the gateway controls access only when each
+  server refuses calls that do not come through it.
 
 ## 2026-12-05.1
 
