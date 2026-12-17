@@ -23,13 +23,6 @@ fix or a change that someone raised and that may or may not be done.
 
 ## List
 
-### 2026-12-17: one test in which a client or a server from outside the project speaks to the gateway
-
-- Why: the gateway, its server client and both example servers are written in this repo
-  from one reading of the MCP revision, and the example servers read a request with the
-  gateway's own function. They can agree with each other and still differ from another
-  implementation.
-
 ### 2026-12-17: the spec and the README say that the gateway controls access only when a server refuses calls that do not come through it
 
 - Why: an agent that can reach a server directly, and is accepted there, passes no
