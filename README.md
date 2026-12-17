@@ -251,5 +251,6 @@ work in the repo.
 | `docs/spec/gateway.md` | The request path in detail: types, swap points, settings, errors, rules |
 | `docs/DECISIONS.md` | What was chosen and what was turned down |
 | `docs/TECH_STACK.md` | The main technology choices |
+| `docs/work/test-with-an-outside-mcp-client.md` | The work in progress: one test in which the official MCP SDK's client speaks to the gateway |
 | `CHANGELOG.md` | What changed in each version |
 | `LICENSE` | The MIT license |
