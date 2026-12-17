@@ -331,3 +331,10 @@ built.
 - Rejected or not built: an email or forwarding address for reports, since the maintainer
   is one person; the Contributor Covenant, whose promise to investigate every report one
   person cannot keep.
+
+### 2026-12-17: the spec and the README say that the gateway controls access only when a server refuses direct calls
+
+- Why: an agent that can reach a server directly, and is accepted there, passes no
+  grant, no approval and no record. A team could pass every test of the gateway and
+  not have the control it expects.
+- Rejected or not built: leaving the condition unsaid.

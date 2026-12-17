@@ -8,6 +8,10 @@ The gateway exists to control access. It decides which caller may see and call w
 tools, serves only tools whose definitions a person has approved, reaches each server
 under a credential chosen for the caller, and records every call before it is made.
 
+The gateway controls access only when each server refuses calls that do not come
+through it. An agent that reaches a server directly, and is accepted there, passes no
+grant, no approval and no record.
+
 It is a template, not a finished product. It builds the least that makes a gateway work,
 puts each part that differs between uses behind a swap point, and lists what it leaves
 out and where each would attach.
