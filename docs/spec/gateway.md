@@ -656,3 +656,11 @@ Checked on 2026-12-05, for the server client:
 - The specification gives a status for a few JSON-RPC errors only (400 for a header
   that disagrees, a wrong version and a missing `_meta` field, 404 for an unknown
   method), and none for what a client does on 429 or 5xx.
+
+Checked on 2026-12-17, by a test:
+
+- `tests/test_outside_mcp_client.py` runs the client of the official Python MCP SDK,
+  `mcp` 2.3.0, against the gateway over the two example servers. The client asks
+  `server/discover`, settles on revision 2026-07-28, lists the tools and calls one,
+  and reads each answer. The SDK is a development dependency, and the gateway's
+  package holds none of it.

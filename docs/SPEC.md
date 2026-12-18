@@ -84,6 +84,9 @@ Built:
 - The files a user copies to start: `gateway.example.toml`, the settings for one
   server and one caller of their own, and `.env.example`, the names of the variables
   that file and the example read.
+- A test with a client from outside the repo, in `tests/test_outside_mcp_client.py`:
+  the client of the official Python MCP SDK lists the tools and calls one through the
+  gateway over the two example servers.
 
 The whole spec is built. The README says how to run the example and how to put a
 server behind the gateway.

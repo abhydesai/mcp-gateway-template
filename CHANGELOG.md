@@ -14,6 +14,9 @@ the same day adds a number, as in `2026-12-04.1`.
   request template, from agent-repo-template 2026-12-06.1.
 - `docs/SPEC.md` and the README say that the gateway controls access only when each
   server refuses calls that do not come through it.
+- A test in which the client of the official Python MCP SDK lists the tools and calls
+  one through the gateway, `tests/test_outside_mcp_client.py`. The SDK, `mcp` 2.3.0, is
+  a new development dependency; the gateway's own dependencies are unchanged.
 
 ## 2026-12-05.1
 
