@@ -338,3 +338,13 @@ built.
   grant, no approval and no record. A team could pass every test of the gateway and
   not have the control it expects.
 - Rejected or not built: leaving the condition unsaid.
+
+### 2026-12-17: one test runs the official Python MCP SDK's client against the gateway
+
+- Why: the gateway, its server client and both example servers are written in this
+  repo from one reading of the revision, so they can agree with each other and still
+  differ from another implementation. The SDK is a development dependency only, pinned
+  to one version, and nothing in `mcp_gateway/` or in `examples/` imports it. The entry
+  of 2026-12-04, "the protocol is written by hand, with no MCP SDK", stands.
+- Rejected or not built: the SDK inside the gateway or the example servers; tests with
+  more than one outside client.

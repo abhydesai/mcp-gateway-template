@@ -19,6 +19,9 @@ Update it in the same change that adds or replaces a choice.
   process.
 - No MCP SDK. The gateway answers three methods and sends two, each one POST, and the
   wire format stays visible to a reader of the template.
+- The official Python MCP SDK, `mcp` 2.3.0, as a development dependency for one test,
+  `tests/test_outside_mcp_client.py`. Its client is code written elsewhere that speaks
+  to the gateway. Nothing in `mcp_gateway/` or in `examples/` imports it.
 - A stream from a server is read by the server client's own code. The gateway only
   needs the final response of a stream.
 - TOML for the settings and JSON for the approved tools file, with every key and
