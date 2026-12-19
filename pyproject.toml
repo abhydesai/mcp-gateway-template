@@ -1,7 +1,7 @@
 [project]
 name = "mcp-gateway-template"
 version = "2026.12.5.1"
-description = "A small MCP gateway to start from."
+description = "A template for an MCP gateway."
 requires-python = ">=3.12"
 readme = "README.md"
 license = "MIT"

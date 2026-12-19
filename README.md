@@ -1,6 +1,6 @@
 # MCP gateway template
 
-A small MCP gateway to start from: one MCP endpoint that a company's agents connect to
+A template for an MCP gateway: one MCP endpoint that a company's agents connect to
 instead of connecting to each MCP server directly. MCP, the Model Context Protocol, is
 how an agent lists and calls the tools a server offers.
 
