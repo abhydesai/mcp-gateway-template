@@ -12,9 +12,9 @@ The gateway controls access only when each server refuses calls that do not come
 through it. An agent that reaches a server directly, and is accepted there, passes no
 grant, no approval and no record.
 
-It is a template, not a finished product. It builds the least that makes a gateway work,
-puts each part that differs between uses behind a swap point, and lists what it leaves
-out and where each would attach.
+As a template, it builds the least that makes a gateway work, puts each part that
+differs between uses behind a swap point, and lists what it leaves out and where each
+would attach.
 
 ## What it does
 
